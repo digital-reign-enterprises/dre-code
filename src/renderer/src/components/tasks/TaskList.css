@@ -1,0 +1,60 @@
+.task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.task-list__progress {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-3);
+}
+.task-list__progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.25s var(--ease);
+}
+
+.task-list__items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-list__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text-1);
+}
+.task-list__item svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--text-3);
+}
+.task-list__item--in_progress {
+  color: var(--text-0);
+  font-weight: 600;
+}
+.task-list__item--in_progress svg {
+  color: var(--accent);
+}
+.task-list__item--completed {
+  color: var(--text-2);
+}
+.task-list__item--completed .task-list__text {
+  text-decoration: line-through;
+  text-decoration-color: var(--text-3);
+}
+.task-list__item--completed svg {
+  color: var(--ok);
+}
+
+.task-list__spin {
+  animation: spin 1.2s linear infinite;
+}

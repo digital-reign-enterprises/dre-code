@@ -1,0 +1,206 @@
+/* The bar across the top of the window. The whole bar drags the window; anything
+   that must take a click or show a tooltip carries .no-drag. */
+
+.titlebar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: var(--titlebar-h);
+  padding-right: 8px;
+  background: var(--bg-0);
+  color: var(--text-1);
+  -webkit-app-region: drag;
+}
+
+/* Windows and Linux draw the window buttons over the right end of the bar. Keep
+   140px clear, or the real width of that overlay when the system reports a wider one. */
+.titlebar[data-controls='right'] {
+  padding-right: max(140px, calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)));
+}
+
+.titlebar__left {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  min-width: 0;
+}
+
+.titlebar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 4px;
+  color: var(--text-0);
+  font-size: var(--fs-md);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.titlebar__divider {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin-left: 10px;
+  background: var(--border-strong);
+}
+
+/* ------------------------------------------------------------ active session */
+
+.titlebar__session {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 8px 0 16px;
+  overflow: hidden;
+}
+
+.titlebar__title-group {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  gap: 2px;
+  min-width: 64px;
+}
+
+.titlebar__title {
+  min-width: 0;
+  color: var(--text-0);
+  font-weight: 600;
+}
+
+.titlebar__rename {
+  color: var(--text-3);
+}
+
+.titlebar__title-input {
+  flex: 0 1 340px;
+  width: 340px;
+  min-width: 120px;
+  height: 26px;
+  padding: 2px 8px;
+  font-weight: 600;
+}
+
+.titlebar__folder {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 2 auto;
+  gap: 5px;
+  min-width: 34px;
+  max-width: 240px;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.titlebar__folder--btn {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+.titlebar__folder--btn:hover,
+.titlebar__folder--btn[aria-expanded='true'] {
+  border-color: var(--border);
+  background: var(--bg-2);
+  color: var(--text-0);
+}
+.titlebar__folder svg {
+  flex: none;
+}
+.titlebar__folder .truncate,
+.titlebar__branch .truncate {
+  min-width: 0;
+}
+
+.titlebar__branch {
+  flex: 0 3 auto;
+  min-width: 34px;
+  max-width: 200px;
+}
+.titlebar__branch svg {
+  flex: none;
+}
+
+.titlebar__status {
+  flex: none;
+  gap: 5px;
+}
+.titlebar__status .dot {
+  width: 6px;
+  height: 6px;
+}
+
+.titlebar__servers {
+  flex: none;
+  gap: 5px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  cursor: pointer;
+}
+.titlebar__servers .dot {
+  width: 6px;
+  height: 6px;
+}
+.titlebar__servers:hover {
+  filter: brightness(1.1);
+}
+
+/* ------------------------------------------------------------ pane toggles */
+
+.titlebar__panes {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  margin-left: auto;
+  padding-left: 8px;
+}
+
+.titlebar__swatch {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.25);
+}
+.titlebar__swatch--menu {
+  width: 12px;
+  height: 12px;
+}
+
+.titlebar__cmd {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  margin-right: 4px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-1);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    background 0.12s,
+    color 0.12s;
+}
+.titlebar__cmd:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-2);
+  color: var(--text-0);
+}
+.titlebar__cmd kbd {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--bg-2);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}

@@ -1,0 +1,230 @@
+.perm-dock {
+  flex: none;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 24px 10px;
+}
+
+.perm {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 56vh;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border-color: color-mix(in srgb, var(--warn) 50%, var(--border));
+  box-shadow: var(--shadow-2);
+  animation: rise 0.16s var(--ease);
+}
+
+.perm__count {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+.perm__agent {
+  align-self: flex-start;
+}
+
+.perm__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.perm__icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.perm__icon--question {
+  color: var(--info);
+}
+.perm__icon--plan {
+  color: var(--accent);
+}
+.perm__title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.perm__title strong {
+  font-size: var(--fs-lg);
+  font-weight: 650;
+}
+.perm__sub,
+.perm__desc,
+.perm__reason,
+.perm__covers {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.perm__desc {
+  color: var(--text-1);
+}
+
+.perm__flags {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--warn-soft);
+  list-style: none;
+}
+.perm__flags li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--text-0);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.perm__flags svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+
+.perm__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.perm__path {
+  margin: 0;
+  color: var(--text-1);
+  font: var(--fs-sm) var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.perm__code {
+  max-height: 220px;
+  margin: 0;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--code-bg);
+  color: var(--text-0);
+  font: 12px/1.5 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.perm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.perm__kbd {
+  margin-left: 4px;
+  border-color: color-mix(in srgb, var(--accent-ink) 25%, transparent);
+  background: transparent;
+  color: inherit;
+  opacity: 0.75;
+}
+
+.perm__feedback {
+  min-height: 52px;
+}
+
+.perm-plan {
+  max-height: 34vh;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-1);
+}
+
+/* ------------------------------------------------------------ questions */
+
+.perm-q {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.perm-q__group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.perm-q__legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--text-0);
+  font-weight: 600;
+}
+.perm-q__options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.perm-q__option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-1);
+  color: var(--text-0);
+  text-align: left;
+  cursor: pointer;
+}
+.perm-q__option:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--bg-3);
+}
+.perm-q__option.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.perm-q__marker {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+}
+.perm-q__option[role='checkbox'] .perm-q__marker {
+  border-radius: 4px;
+}
+.perm-q__option.is-selected .perm-q__marker {
+  border-color: var(--accent);
+  background: radial-gradient(var(--accent) 45%, transparent 50%);
+}
+.perm-q__option[role='checkbox'].is-selected .perm-q__marker {
+  background: var(--accent);
+}
+.perm-q__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.perm-q__label {
+  font-weight: 600;
+}
+.perm-q__desc {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.perm-q__other {
+  margin-top: 2px;
+}

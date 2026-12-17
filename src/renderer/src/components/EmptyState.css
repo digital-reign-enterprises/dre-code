@@ -1,0 +1,122 @@
+.empty {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.empty__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 520px;
+  margin: auto;
+  padding: 32px 24px;
+  text-align: center;
+}
+
+.empty__title {
+  margin: 4px 0 0;
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.empty__lead {
+  margin: 0 0 6px;
+  color: var(--text-1);
+  font-size: var(--fs-lg);
+  line-height: 1.5;
+}
+
+.empty__callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--warn-soft);
+  text-align: left;
+}
+.empty__callout svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.empty__callout div {
+  flex: 1 1 auto;
+}
+.empty__callout p {
+  margin: 2px 0 0;
+  color: var(--text-1);
+  font-size: var(--fs-sm);
+}
+
+.empty__recent {
+  width: 100%;
+  margin-top: 10px;
+  text-align: left;
+}
+.empty__recent h2 {
+  margin: 0 0 6px 4px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.empty__recent ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty__folder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-0);
+  text-align: left;
+  cursor: pointer;
+}
+.empty__folder:hover:not(:disabled) {
+  border-color: var(--border);
+  background: var(--bg-2);
+}
+.empty__folder:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.empty__folder svg {
+  flex: none;
+  color: var(--text-2);
+}
+.empty__folder-name {
+  flex: none;
+  font-weight: 600;
+}
+.empty__folder-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+  text-align: right;
+}
+
+.empty__keys {
+  margin: 16px 0 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm);
+}

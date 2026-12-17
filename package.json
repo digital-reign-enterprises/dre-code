@@ -1,0 +1,129 @@
+{
+  "name": "dre-code",
+  "productName": "DRE Code",
+  "version": "0.2.0",
+  "description": "DRE Code - an open-source, multi-provider desktop workspace and MCP hub for coding agents.",
+  "type": "module",
+  "main": "./out/main/index.js",
+  "author": "Digital Reign Enterprises <opensource@digitalreignenterprises.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/digital-reign-enterprises/dre-code#readme",
+  "bugs": {
+    "url": "https://github.com/digital-reign-enterprises/dre-code/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/digital-reign-enterprises/dre-code.git"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "test:engine": "node tests/e2e/engine-smoke.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "package": "npm run build && electron-builder --dir",
+    "dist": "npm run build && electron-builder",
+    "dist:win": "npm run build && electron-builder --win nsis",
+    "dist:mac": "npm run build && electron-builder --mac dmg zip",
+    "dist:linux": "npm run build && electron-builder --linux AppImage deb"
+  },
+  "build": {
+    "appId": "com.dre.code",
+    "productName": "DRE Code",
+    "directories": {
+      "output": "release",
+      "buildResources": "resources"
+    },
+    "files": [
+      "out/**/*",
+      "scripts/mcp-stdio-bridge.mjs",
+      "scripts/voice-worker.mjs",
+      "resources/icon.png",
+      "resources/icon.ico",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/node-pty/**",
+      "node_modules/onnxruntime-node/**",
+      "node_modules/@huggingface/transformers/**",
+      "node_modules/kokoro-js/**",
+      "node_modules/phonemizer/**",
+      "scripts/mcp-stdio-bridge.mjs",
+      "scripts/voice-worker.mjs"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "resources/icon.ico"
+    },
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "resources/icon.png"
+    },
+    "linux": {
+      "category": "Development",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "resources/icons"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "DRE Code"
+    }
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.115",
+    "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/openai": "^4.0.130",
+    "@ai-sdk/openai-compatible": "^3.0.100",
+    "@huggingface/transformers": "^4.3.2",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "ai": "^7.1.1",
+    "kokoro-js": "^1.2.1",
+    "node-pty": "1.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/xterm": "^6.0.0",
+    "diff": "^9.0.0",
+    "electron": "45.3.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "highlight.js": "^11.12.0",
+    "lowlight": "^3.3.0",
+    "lucide-react": "^1.72.0",
+    "playwright": "^1.65.0",
+    "png-to-ico": "^3.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "remark-gfm": "^4.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0",
+    "zustand": "^5.1.0"
+  }
+}

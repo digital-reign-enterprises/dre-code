@@ -1,0 +1,220 @@
+/* DRE Code design tokens. Dark is the default; [data-theme="light"] overrides it.
+   The accent is switchable through [data-accent] on <html>. */
+
+:root {
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Cascadia Code', 'Cascadia Mono', Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace;
+
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --fs-xl: 18px;
+  --fs-2xl: 24px;
+
+  --radius-sm: 4px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+
+  --titlebar-h: 40px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg-0: #0c0d0f;
+  --bg-1: #111215;
+  --bg-2: #181a1f;
+  --bg-3: #212329;
+  --bg-4: #2b2e36;
+  --bg-inset: #0a0b0d;
+  --overlay: rgba(4, 5, 8, 0.66);
+
+  --border: #23252b;
+  --border-strong: #32353e;
+
+  --text-0: #eceef2;
+  --text-1: #c3c7d1;
+  --text-2: #8a8f9b;
+  --text-3: #5f6470;
+
+  --accent: #35e0a1;
+  --accent-hover: #5aebb5;
+  --accent-ink: #052a1d;
+  --accent-text: #4fe6ae;
+  --accent-soft: rgba(53, 224, 161, 0.13);
+  --accent-soft-strong: rgba(53, 224, 161, 0.26);
+  --focus: rgba(53, 224, 161, 0.75);
+
+  --danger: #ff6b6b;
+  --danger-soft: rgba(255, 107, 107, 0.13);
+  --warn: #f5b94a;
+  --warn-soft: rgba(245, 185, 74, 0.14);
+  --info: #5ba8ff;
+  --info-soft: rgba(91, 168, 255, 0.14);
+  --ok: #35e0a1;
+  --ok-soft: rgba(53, 224, 161, 0.13);
+
+  --diff-add-bg: rgba(53, 224, 161, 0.11);
+  --diff-add-gutter: rgba(53, 224, 161, 0.22);
+  --diff-add-text: #7df0c6;
+  --diff-del-bg: rgba(255, 107, 107, 0.11);
+  --diff-del-gutter: rgba(255, 107, 107, 0.22);
+  --diff-del-text: #ff9d9d;
+
+  --code-bg: #121418;
+  --scroll-thumb: rgba(127, 138, 156, 0.28);
+  --scroll-thumb-hover: rgba(127, 138, 156, 0.5);
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 10px 34px rgba(0, 0, 0, 0.5);
+
+  /* syntax highlighting */
+  --hl-comment: #6b7688;
+  --hl-keyword: #c792ea;
+  --hl-string: #9ce5a8;
+  --hl-number: #f5b94a;
+  --hl-title: #7cc4ff;
+  --hl-attr: #ffcb8b;
+  --hl-built-in: #5fd7e6;
+  --hl-deletion: #ff9d9d;
+  --hl-addition: #7df0c6;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-0: #f1f3f6;
+  --bg-1: #ffffff;
+  --bg-2: #f7f8fa;
+  --bg-3: #eceff3;
+  --bg-4: #dfe4ea;
+  --bg-inset: #f4f6f8;
+  --overlay: rgba(18, 24, 33, 0.36);
+
+  --border: #e0e4ea;
+  --border-strong: #cdd3dc;
+
+  --text-0: #131722;
+  --text-1: #3b4454;
+  --text-2: #667085;
+  --text-3: #98a1b0;
+
+  --accent: #0c9d6c;
+  --accent-hover: #0a8a5f;
+  --accent-ink: #ffffff;
+  --accent-text: #087a54;
+  --accent-soft: rgba(12, 157, 108, 0.1);
+  --accent-soft-strong: rgba(12, 157, 108, 0.2);
+  --focus: rgba(12, 157, 108, 0.6);
+
+  --danger: #d43c3c;
+  --danger-soft: rgba(212, 60, 60, 0.09);
+  --warn: #b7791f;
+  --warn-soft: rgba(183, 121, 31, 0.1);
+  --info: #2f6fd6;
+  --info-soft: rgba(47, 111, 214, 0.09);
+  --ok: #0c9d6c;
+  --ok-soft: rgba(12, 157, 108, 0.1);
+
+  --diff-add-bg: rgba(12, 157, 108, 0.1);
+  --diff-add-gutter: rgba(12, 157, 108, 0.2);
+  --diff-add-text: #0a6d4b;
+  --diff-del-bg: rgba(212, 60, 60, 0.09);
+  --diff-del-gutter: rgba(212, 60, 60, 0.18);
+  --diff-del-text: #a82c2c;
+
+  --code-bg: #f6f8fa;
+  --scroll-thumb: rgba(102, 112, 133, 0.3);
+  --scroll-thumb-hover: rgba(102, 112, 133, 0.5);
+
+  --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.08);
+  --shadow-2: 0 12px 34px rgba(16, 24, 40, 0.16);
+
+  --hl-comment: #7b8494;
+  --hl-keyword: #8a3fd1;
+  --hl-string: #1f7a3d;
+  --hl-number: #a15c00;
+  --hl-title: #1f5fc4;
+  --hl-attr: #9a5b00;
+  --hl-built-in: #0b7e8c;
+  --hl-deletion: #a82c2c;
+  --hl-addition: #0a6d4b;
+}
+
+/* Accent presets (dark values first, light values second). */
+:root[data-accent='azure'] {
+  --accent: #4da3ff;
+  --accent-hover: #74b8ff;
+  --accent-ink: #04203f;
+  --accent-text: #6cb3ff;
+  --accent-soft: rgba(77, 163, 255, 0.14);
+  --accent-soft-strong: rgba(77, 163, 255, 0.28);
+  --focus: rgba(77, 163, 255, 0.75);
+}
+:root[data-accent='violet'] {
+  --accent: #9d8cff;
+  --accent-hover: #b4a7ff;
+  --accent-ink: #160f45;
+  --accent-text: #ac9eff;
+  --accent-soft: rgba(157, 140, 255, 0.15);
+  --accent-soft-strong: rgba(157, 140, 255, 0.3);
+  --focus: rgba(157, 140, 255, 0.75);
+}
+:root[data-accent='amber'] {
+  --accent: #f5b94a;
+  --accent-hover: #f8c96f;
+  --accent-ink: #3a2500;
+  --accent-text: #f7c25f;
+  --accent-soft: rgba(245, 185, 74, 0.14);
+  --accent-soft-strong: rgba(245, 185, 74, 0.28);
+  --focus: rgba(245, 185, 74, 0.75);
+}
+:root[data-accent='rose'] {
+  --accent: #ff7aa2;
+  --accent-hover: #ff97b6;
+  --accent-ink: #45071c;
+  --accent-text: #ff8fb0;
+  --accent-soft: rgba(255, 122, 162, 0.14);
+  --accent-soft-strong: rgba(255, 122, 162, 0.28);
+  --focus: rgba(255, 122, 162, 0.75);
+}
+:root[data-theme='light'][data-accent='azure'] {
+  --accent: #1f6fe0;
+  --accent-hover: #195fc2;
+  --accent-ink: #ffffff;
+  --accent-text: #1a5fc0;
+  --accent-soft: rgba(31, 111, 224, 0.1);
+  --accent-soft-strong: rgba(31, 111, 224, 0.2);
+  --focus: rgba(31, 111, 224, 0.6);
+}
+:root[data-theme='light'][data-accent='violet'] {
+  --accent: #6b55e0;
+  --accent-hover: #5a45c8;
+  --accent-ink: #ffffff;
+  --accent-text: #5a45c8;
+  --accent-soft: rgba(107, 85, 224, 0.1);
+  --accent-soft-strong: rgba(107, 85, 224, 0.2);
+  --focus: rgba(107, 85, 224, 0.6);
+}
+:root[data-theme='light'][data-accent='amber'] {
+  --accent: #b7791f;
+  --accent-hover: #9c6618;
+  --accent-ink: #ffffff;
+  --accent-text: #8f5d14;
+  --accent-soft: rgba(183, 121, 31, 0.12);
+  --accent-soft-strong: rgba(183, 121, 31, 0.22);
+  --focus: rgba(183, 121, 31, 0.6);
+}
+:root[data-theme='light'][data-accent='rose'] {
+  --accent: #d6336c;
+  --accent-hover: #bd2a5e;
+  --accent-ink: #ffffff;
+  --accent-text: #bd2a5e;
+  --accent-soft: rgba(214, 51, 108, 0.1);
+  --accent-soft-strong: rgba(214, 51, 108, 0.2);
+  --focus: rgba(214, 51, 108, 0.6);
+}
