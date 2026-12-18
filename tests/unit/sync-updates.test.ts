@@ -43,6 +43,34 @@ describe('sync-updates helpers', () => {
       latestVersion: '0.2.0',
       downloadUrl: null
     })
+
+    const fullGhPayload = {
+      url: 'https://api.github.com/repos/digital-reign-enterprises/dre-code/releases/487364752',
+      html_url: 'https://github.com/digital-reign-enterprises/dre-code/releases/tag/v0.3.0',
+      tag_name: 'v0.3.0',
+      body: 'Release notes',
+      assets: [
+        { name: 'dre-code-chrome-extension.zip', browser_download_url: 'https://github.com/.../dre-code-chrome-extension.zip' },
+        { name: 'DRE.Code.Setup.0.3.0.exe', browser_download_url: 'https://github.com/digital-reign-enterprises/dre-code/releases/download/v0.3.0/DRE.Code.Setup.0.3.0.exe' },
+        { name: 'DRE.Code.Setup.0.3.0.exe.blockmap', browser_download_url: 'https://github.com/.../blockmap' },
+        { name: 'DRE-Code-0.3.0-arm64.dmg', browser_download_url: 'https://github.com/digital-reign-enterprises/dre-code/releases/download/v0.3.0/DRE-Code-0.3.0-arm64.dmg' },
+        { name: 'DRE-Code-0.3.0.AppImage', browser_download_url: 'https://github.com/digital-reign-enterprises/dre-code/releases/download/v0.3.0/DRE-Code-0.3.0.AppImage' },
+        { name: 'dre-code_0.3.0_amd64.deb', browser_download_url: 'https://github.com/.../dre-code_0.3.0_amd64.deb' }
+      ]
+    }
+
+    expect(parseUpdateManifest(fullGhPayload, '0.2.0', 1000, 'win32')?.downloadUrl).toBe(
+      'https://github.com/digital-reign-enterprises/dre-code/releases/download/v0.3.0/DRE.Code.Setup.0.3.0.exe'
+    )
+    expect(parseUpdateManifest(fullGhPayload, '0.2.0', 1000, 'darwin')?.downloadUrl).toBe(
+      'https://github.com/digital-reign-enterprises/dre-code/releases/download/v0.3.0/DRE-Code-0.3.0-arm64.dmg'
+    )
+    expect(parseUpdateManifest(fullGhPayload, '0.2.0', 1000, 'linux')?.downloadUrl).toBe(
+      'https://github.com/digital-reign-enterprises/dre-code/releases/download/v0.3.0/DRE-Code-0.3.0.AppImage'
+    )
+    expect(
+      parseUpdateManifest({ ...fullGhPayload, assets: [] }, '0.2.0', 1000, 'win32')?.downloadUrl
+    ).toBe('https://github.com/digital-reign-enterprises/dre-code/releases/tag/v0.3.0')
   })
 
   it('strips secrets, env vars, headers, local paths, and permission rules when exporting a profile', () => {

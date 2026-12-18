@@ -50,16 +50,56 @@ function safeHttpsUrl(raw: unknown): string | null {
   }
 }
 
-export function parseUpdateManifest(raw: unknown, currentVersion: string, checkedAt = Date.now()): UpdateCheckResult | null {
+export function pickAssetDownloadUrl(
+  rawAssets: unknown,
+  platform: NodeJS.Platform = process.platform
+): string | null {
+  if (!Array.isArray(rawAssets)) return null
+  const assets = rawAssets
+    .filter((a): a is { name?: unknown; browser_download_url?: unknown } => !!a && typeof a === 'object')
+    .map((a) => ({
+      name: typeof a.name === 'string' ? a.name.trim() : '',
+      url: safeHttpsUrl(a.browser_download_url)
+    }))
+    .filter((a): a is { name: string; url: string } => a.name.length > 0 && a.url !== null)
+
+  if (assets.length === 0) return null
+
+  const findMatch = (re: RegExp, exclude?: RegExp): string | null =>
+    assets.find((a) => re.test(a.name) && (!exclude || !exclude.test(a.name)))?.url ?? null
+
+  if (platform === 'win32') {
+    return findMatch(/\.exe$/i, /blockmap/i)
+  }
+  if (platform === 'darwin') {
+    return findMatch(/\.dmg$/i) ?? findMatch(/-mac\.zip$/i) ?? findMatch(/\.zip$/i, /chrome-extension/i)
+  }
+  if (platform === 'linux') {
+    return findMatch(/\.AppImage$/i) ?? findMatch(/\.deb$/i)
+  }
+  return null
+}
+
+export function parseUpdateManifest(
+  raw: unknown,
+  currentVersion: string,
+  checkedAt = Date.now(),
+  platform: NodeJS.Platform = process.platform
+): UpdateCheckResult | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const obj = raw as Record<string, unknown>
 
-  // Supports both static JSON manifests ({ version, url, notes }) and GitHub Releases API ({ tag_name, html_url, body })
+  // Supports both static JSON manifests ({ version, url, notes }) and GitHub Releases API ({ tag_name, html_url, assets, body })
   const rawVer = typeof obj.version === 'string' ? obj.version : typeof obj.tag_name === 'string' ? obj.tag_name : ''
   const latestVersion = rawVer.trim().replace(/^v/i, '')
   if (!latestVersion || !/^\d+\.\d+\.\d+/.test(latestVersion)) return null
 
-  const downloadUrl = safeHttpsUrl(obj.url ?? obj.html_url ?? obj.downloadUrl)
+  // Prefer the OS-matching binary asset, then human-readable html_url (never open api.github.com JSON in browser).
+  const downloadUrl =
+    pickAssetDownloadUrl(obj.assets, platform) ??
+    safeHttpsUrl(obj.html_url) ??
+    safeHttpsUrl(obj.downloadUrl) ??
+    safeHttpsUrl(obj.url)
   const rawNotes = typeof obj.notes === 'string' ? obj.notes : typeof obj.body === 'string' ? obj.body : ''
   const releaseNotes = rawNotes.trim() ? rawNotes.trim().slice(0, 1200) : null
 
