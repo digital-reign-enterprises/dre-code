@@ -18,6 +18,17 @@ const btnPick = document.getElementById('btn-pick');
 const btnErrors = document.getElementById('btn-errors');
 const clearLogBtn = document.getElementById('clear-log-btn');
 
+const polSummaryBadge = document.getElementById('policy-summary-badge');
+const polPauseReads = document.getElementById('pol-pause-reads');
+const polAllowRead = document.getElementById('pol-allow-read');
+const polAllowShots = document.getElementById('pol-allow-shots');
+const polAllowInteract = document.getElementById('pol-allow-interact');
+const polAllowEval = document.getElementById('pol-allow-eval');
+const polLocalhostOnly = document.getElementById('pol-localhost-only');
+const polAllowedDomains = document.getElementById('pol-allowed-domains');
+const polBlockedDomains = document.getElementById('pol-blocked-domains');
+const btnBlockSite = document.getElementById('btn-block-site');
+
 let initializedInputs = false;
 
 function parsePairingValue(raw, fallbackPort) {
@@ -47,6 +58,26 @@ function renderState(res) {
   }
 
   controlToggle.checked = !config.paused;
+  const pol = config.policy || {};
+  polPauseReads.checked = pol.pauseBlocksReads !== false;
+  polAllowRead.checked = pol.allowRead !== false;
+  polAllowShots.checked = pol.allowScreenshots !== false;
+  polAllowInteract.checked = pol.allowInteract !== false;
+  polAllowEval.checked = Boolean(pol.allowEvaluate);
+  polLocalhostOnly.checked = Boolean(pol.localhostOnly);
+  if (document.activeElement !== polAllowedDomains) {
+    polAllowedDomains.value = Array.isArray(pol.allowedDomains) ? pol.allowedDomains.join(', ') : '';
+  }
+  if (document.activeElement !== polBlockedDomains) {
+    polBlockedDomains.value = Array.isArray(pol.blockedDomains) ? pol.blockedDomains.join(', ') : '';
+  }
+  const tags = [];
+  if (pol.localhostOnly) tags.push('Localhost');
+  if (Array.isArray(pol.blockedDomains) && pol.blockedDomains.length > 0) {
+    tags.push(`${pol.blockedDomains.length} blocked`);
+  }
+  if (pol.allowEvaluate) tags.push('JS eval');
+  polSummaryBadge.textContent = tags.length > 0 ? tags.join(' · ') : 'Standard';
   const connected = session.status === 'connected';
   const connecting = session.status === 'connecting';
 
@@ -166,6 +197,41 @@ btnSendPage.addEventListener('click', () => void runQuickAction('SEND_PAGE', 'Se
 btnSnap.addEventListener('click', () => void runQuickAction('SNAP_SCREENSHOT', 'Sent screenshot to DRE Code.'));
 btnPick.addEventListener('click', () => void runQuickAction('START_PICKER', 'Click an element on the active page.'));
 btnErrors.addEventListener('click', () => void runQuickAction('SEND_CONSOLE_ERRORS', 'Sent console errors to DRE Code.'));
+
+async function updatePolicyPatch(patch) {
+  await chrome.runtime.sendMessage({ type: 'UPDATE_POLICY', patch });
+  await refreshState();
+}
+
+polPauseReads.addEventListener('change', () => void updatePolicyPatch({ pauseBlocksReads: polPauseReads.checked }));
+polAllowRead.addEventListener('change', () => void updatePolicyPatch({ allowRead: polAllowRead.checked }));
+polAllowShots.addEventListener('change', () => void updatePolicyPatch({ allowScreenshots: polAllowShots.checked }));
+polAllowInteract.addEventListener('change', () => void updatePolicyPatch({ allowInteract: polAllowInteract.checked }));
+polAllowEval.addEventListener('change', () => void updatePolicyPatch({ allowEvaluate: polAllowEval.checked }));
+polLocalhostOnly.addEventListener('change', () => void updatePolicyPatch({ localhostOnly: polLocalhostOnly.checked }));
+
+function parseDomainsInput(value) {
+  return value
+    .split(/[,\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+polAllowedDomains.addEventListener('change', () => {
+  void updatePolicyPatch({ allowedDomains: parseDomainsInput(polAllowedDomains.value) });
+});
+polBlockedDomains.addEventListener('change', () => {
+  void updatePolicyPatch({ blockedDomains: parseDomainsInput(polBlockedDomains.value) });
+});
+btnBlockSite.addEventListener('click', async () => {
+  const res = await chrome.runtime.sendMessage({ type: 'BLOCK_ACTIVE_DOMAIN' });
+  if (res && res.ok) {
+    showFeedback(`Blocked ${res.host} from agent access.`);
+    await refreshState();
+  } else {
+    showFeedback(res?.error || 'Could not block active site.', true);
+  }
+});
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === 'STATE_UPDATED') {

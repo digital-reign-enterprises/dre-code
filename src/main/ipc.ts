@@ -9,8 +9,9 @@ import { basename, extname } from 'node:path'
 import { generateText } from 'ai'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { CHANNEL_PREFIX, INVOKE_CHANNELS, type DreInvoke, type InvokeChannel } from '@shared/ipc'
-import type {
-  AppInfo,
+import {
+  DEFAULT_BROWSER_POLICY,
+  type AppInfo,
   CreateSessionInput,
   GitDiffScope,
   ImageMediaType,
@@ -663,6 +664,7 @@ export function registerIpc(deps: IpcDeps): void {
         extensionVersion: null,
         activeTab: null,
         tabCount: 0,
+        policy: DEFAULT_BROWSER_POLICY,
         error: null
       },
     'browser.pairing': () =>

@@ -9,8 +9,8 @@ import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { BrowserBridgeStatus, BrowserPairingInfo, BrowserTabInfo } from '@shared/types'
-import type { SettingsStore } from '../settings'
+import type { BrowserBridgeStatus, BrowserControlPolicy, BrowserPairingInfo, BrowserTabInfo } from '@shared/types'
+import { sanitizeBrowserPolicy, type SettingsStore } from '../settings'
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 const MAX_FRAME_BYTES = 16 * 1024 * 1024
@@ -18,16 +18,76 @@ const AUTH_TIMEOUT_MS = 5_000
 const DEFAULT_CALL_TIMEOUT_MS = 30_000
 const ALLOWED_EXTENSION_ORIGINS = ['chrome-extension://', 'edge-extension://', 'moz-extension://']
 
-const MUTATING_METHODS = new Set([
+const READ_METHODS = new Set(['list_tabs', 'read_page', 'console_logs', 'wait'])
+const INTERACT_METHODS = new Set([
   'navigate',
   'new_tab',
   'close_tab',
   'click',
   'type',
   'press_key',
-  'scroll',
-  'evaluate'
+  'scroll'
 ])
+
+const MUTATING_METHODS = new Set([...INTERACT_METHODS, 'evaluate'])
+
+function isLocalhostHost(host: string): boolean {
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    host.endsWith('.localhost')
+  )
+}
+
+function hostMatchesPattern(host: string, pattern: string): boolean {
+  const p = pattern.trim().toLowerCase()
+  if (!p) return false
+  if (p.startsWith('*.')) {
+    const base = p.slice(2)
+    return host === base || host.endsWith(`.${base}`)
+  }
+  return host === p || host.endsWith(`.${p}`)
+}
+
+export function checkUrlAgainstBrowserPolicy(
+  rawUrl: string,
+  policy: BrowserControlPolicy
+): { allowed: boolean; reason?: string } {
+  let host = ''
+  try {
+    const parsed = new URL(rawUrl)
+    host = parsed.hostname.toLowerCase()
+  } catch {
+    return { allowed: false, reason: `Invalid URL: ${rawUrl}` }
+  }
+  if (!host) {
+    return { allowed: false, reason: 'URL has no hostname.' }
+  }
+  if (policy.blockedDomains.some((pat) => hostMatchesPattern(host, pat))) {
+    return { allowed: false, reason: `Domain "${host}" is blocked by browser privacy rules.` }
+  }
+  if (policy.localhostOnly) {
+    const explicitlyAllowed = policy.allowedDomains.some((pat) => hostMatchesPattern(host, pat))
+    if (!isLocalhostHost(host) && !explicitlyAllowed) {
+      return {
+        allowed: false,
+        reason: `Localhost-only mode is enabled; "${host}" is outside allowed domains.`
+      }
+    }
+    return { allowed: true }
+  }
+  if (policy.allowedDomains.length > 0) {
+    if (!policy.allowedDomains.some((pat) => hostMatchesPattern(host, pat))) {
+      return {
+        allowed: false,
+        reason: `Domain "${host}" is not in the allowed domains list.`
+      }
+    }
+  }
+  return { allowed: true }
+}
 
 export type BrowserContextPush =
   | {
@@ -142,6 +202,7 @@ function sanitizeTab(raw: unknown): BrowserTabInfo | null {
 export class BrowserBridgeService extends EventEmitter<{
   change: [BrowserBridgeStatus]
   context: [BrowserContextPush]
+  policy: [BrowserControlPolicy]
 }> {
   private httpServer: Server | null = null
   private port: number | null = null
@@ -186,6 +247,7 @@ export class BrowserBridgeService extends EventEmitter<{
       extensionVersion: this.isConnected() ? this.extensionVersion : null,
       activeTab: this.isConnected() ? this.activeTab : null,
       tabCount: this.isConnected() ? this.tabCount : 0,
+      policy: this.settings.get().browserPolicy,
       error: this.lastError
     }
   }
@@ -209,10 +271,20 @@ export class BrowserBridgeService extends EventEmitter<{
     }
     const wantedPort = cfg.browserBridgePort
     if (this.httpServer && (wantedPort === 0 || wantedPort === this.port)) {
+      this.pushPolicy()
+      this.emit('change', this.status())
       return
     }
     await this.stop()
     await this.start(wantedPort)
+  }
+
+  pushPolicy(): void {
+    if (!this.isConnected() || !this.clientSocket) return
+    this.sendJson(this.clientSocket, {
+      type: 'policy_update',
+      policy: this.settings.get().browserPolicy
+    })
   }
 
   private async start(requestedPort: number): Promise<void> {
@@ -293,8 +365,29 @@ export class BrowserBridgeService extends EventEmitter<{
         'Chrome extension is not connected. Open Settings → Browser in DRE Code to pair and connect Chrome.'
       )
     }
-    if (this.paused && MUTATING_METHODS.has(method)) {
+    const policy = this.settings.get().browserPolicy
+    if (this.paused && (policy.pauseBlocksReads || MUTATING_METHODS.has(method))) {
       throw new Error('Browser control is currently paused in the DRE Code Chrome extension.')
+    }
+    if (READ_METHODS.has(method) && !policy.allowRead) {
+      throw new Error('Reading Chrome pages and tabs is disabled in browser settings.')
+    }
+    if (method === 'screenshot' && !policy.allowScreenshots) {
+      throw new Error('Capturing Chrome screenshots is disabled in browser settings.')
+    }
+    if (INTERACT_METHODS.has(method) && !policy.allowInteract) {
+      throw new Error('Interactive Chrome control (click/type/navigate) is disabled in browser settings.')
+    }
+    if (method === 'evaluate' && !policy.allowEvaluate) {
+      throw new Error(
+        'JavaScript evaluation (BrowserEvaluate) is disabled. Enable "Allow JavaScript evaluation" in Settings → Browser or the Chrome side panel.'
+      )
+    }
+    if ((method === 'navigate' || method === 'new_tab') && typeof params.url === 'string' && params.url.trim()) {
+      const check = checkUrlAgainstBrowserPolicy(params.url, policy)
+      if (!check.allowed) {
+        throw new Error(check.reason || 'Navigation blocked by browser domain policy.')
+      }
     }
     if (opts?.signal?.aborted) {
       throw new Error('Browser operation aborted.')
@@ -498,7 +591,8 @@ export class BrowserBridgeService extends EventEmitter<{
         this.sendJson(socket, {
           type: 'hello_ack',
           appVersion: this.appVersion,
-          port: this.port
+          port: this.port,
+          policy: this.settings.get().browserPolicy
         })
         this.emit('change', this.status())
         return
@@ -510,8 +604,18 @@ export class BrowserBridgeService extends EventEmitter<{
         return
       }
 
+      if (msg.type === 'policy_from_extension' && msg.policy) {
+        const nextPolicy = sanitizeBrowserPolicy(msg.policy, this.settings.get().browserPolicy)
+        this.emit('policy', nextPolicy)
+        return
+      }
+
       if (msg.type === 'state') {
         if (typeof msg.paused === 'boolean') this.paused = msg.paused
+        if (msg.policy) {
+          const nextPolicy = sanitizeBrowserPolicy(msg.policy, this.settings.get().browserPolicy)
+          this.emit('policy', nextPolicy)
+        }
         this.applyTabState(msg)
         this.emit('change', this.status())
         return

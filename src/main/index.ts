@@ -175,6 +175,11 @@ async function main(): Promise<void> {
   settings.on('auth', (state) => send('auth.changed', state))
 
   browserBridge.on('change', (status) => send('browser.changed', status))
+  browserBridge.on('policy', (policy) => {
+    if (JSON.stringify(policy) !== JSON.stringify(settings.get().browserPolicy)) {
+      void settings.update({ browserPolicy: policy })
+    }
+  })
   browserBridge.on('context', (push) => {
     const targetSessionId = lastActiveSessionId ?? sessions.list().find((s) => !s.archived)?.id ?? null
     if (push.kind === 'page') {

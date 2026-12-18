@@ -766,6 +766,8 @@ export interface Settings {
   browserBridgeEnabled: boolean
   /** Preferred localhost port for the Chrome browser extension WebSocket bridge (0 = dynamic). */
   browserBridgePort: number
+  /** Granular security and domain-scope policy for the Chrome browser extension. */
+  browserPolicy: BrowserControlPolicy
 }
 
 export interface PromptTemplate {
@@ -853,7 +855,17 @@ export const DEFAULT_SETTINGS: Settings = {
   permissionRules: [],
   promptTemplates: [...DEFAULT_PROMPT_TEMPLATES],
   browserBridgeEnabled: true,
-  browserBridgePort: 47821
+  browserBridgePort: 47821,
+  browserPolicy: {
+    pauseBlocksReads: true,
+    allowRead: true,
+    allowScreenshots: true,
+    allowInteract: true,
+    allowEvaluate: false,
+    localhostOnly: false,
+    allowedDomains: [],
+    blockedDomains: []
+  }
 }
 
 export type AuthSource = 'saved_key' | 'env_key' | 'local_provider' | 'none'
@@ -1107,6 +1119,36 @@ export interface BrowserTabInfo {
   status?: string
 }
 
+export interface BrowserControlPolicy {
+  /** When paused in Chrome, also block read-only inspection and screenshots. */
+  pauseBlocksReads: boolean
+  /** Allow reading open tabs, page DOM/text, and console/network logs. */
+  allowRead: boolean
+  /** Allow capturing visual screenshots of Chrome tabs. */
+  allowScreenshots: boolean
+  /** Allow clicking, typing, scrolling, and navigating in Chrome. */
+  allowInteract: boolean
+  /** Allow evaluating arbitrary JavaScript in Chrome via the Debugger API. */
+  allowEvaluate: boolean
+  /** Restrict agent access to localhost / 127.0.0.1 (plus any allowedDomains). */
+  localhostOnly: boolean
+  /** Optional allowlist of hostnames or *.domain patterns. Empty = all non-blocked sites. */
+  allowedDomains: string[]
+  /** Hostnames or *.domain patterns hidden from tab lists and blocked from all access. */
+  blockedDomains: string[]
+}
+
+export const DEFAULT_BROWSER_POLICY: BrowserControlPolicy = {
+  pauseBlocksReads: true,
+  allowRead: true,
+  allowScreenshots: true,
+  allowInteract: true,
+  allowEvaluate: false,
+  localhostOnly: false,
+  allowedDomains: [],
+  blockedDomains: []
+}
+
 export interface BrowserBridgeStatus {
   enabled: boolean
   running: boolean
@@ -1117,6 +1159,7 @@ export interface BrowserBridgeStatus {
   extensionVersion: string | null
   activeTab: BrowserTabInfo | null
   tabCount: number
+  policy: BrowserControlPolicy
   error: string | null
 }
 

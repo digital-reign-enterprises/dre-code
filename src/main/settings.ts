@@ -7,10 +7,12 @@ import { EventEmitter } from 'node:events'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { safeStorage } from 'electron'
 import {
+  DEFAULT_BROWSER_POLICY,
   DEFAULT_PROVIDERS,
   DEFAULT_SETTINGS,
   VOICE_PRESETS,
   type AuthState,
+  type BrowserControlPolicy,
   type McpClientServerConfig,
   type PermissionRule,
   type PromptTemplate,
@@ -170,6 +172,41 @@ function sanitizePromptTemplates(raw: unknown, fallback: PromptTemplate[]): Prom
   return out
 }
 
+export function sanitizeDomainList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const item of raw.slice(0, 100)) {
+    if (typeof item !== 'string') continue
+    let clean = item.trim().toLowerCase()
+    if (!clean) continue
+    clean = clean.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/:\d+$/, '')
+    if (!clean || clean.length > 253) continue
+    if (!/^(\*\.)?[a-z0-9._-]+$/.test(clean) && clean !== '::1' && clean !== '[::1]') continue
+    if (seen.has(clean)) continue
+    seen.add(clean)
+    out.push(clean)
+  }
+  return out
+}
+
+export function sanitizeBrowserPolicy(raw: unknown, fallback: BrowserControlPolicy = DEFAULT_BROWSER_POLICY): BrowserControlPolicy {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...fallback }
+  const obj = raw as Record<string, unknown>
+  const b = (k: keyof BrowserControlPolicy, def: boolean): boolean =>
+    typeof obj[k] === 'boolean' ? (obj[k] as boolean) : def
+  return {
+    pauseBlocksReads: b('pauseBlocksReads', fallback.pauseBlocksReads),
+    allowRead: b('allowRead', fallback.allowRead),
+    allowScreenshots: b('allowScreenshots', fallback.allowScreenshots),
+    allowInteract: b('allowInteract', fallback.allowInteract),
+    allowEvaluate: b('allowEvaluate', fallback.allowEvaluate),
+    localhostOnly: b('localhostOnly', fallback.localhostOnly),
+    allowedDomains: 'allowedDomains' in obj ? sanitizeDomainList(obj.allowedDomains) : [...fallback.allowedDomains],
+    blockedDomains: 'blockedDomains' in obj ? sanitizeDomainList(obj.blockedDomains) : [...fallback.blockedDomains]
+  }
+}
+
 /** Keeps only known keys with valid values; anything else falls back to the current value. */
 export function sanitizeSettings(input: unknown, base: Settings): Settings {
   const raw = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>
@@ -243,6 +280,7 @@ export function sanitizeSettings(input: unknown, base: Settings): Settings {
   if ('mcpServers' in raw) next.mcpServers = sanitizeMcpServers(raw.mcpServers, base.mcpServers)
   if ('permissionRules' in raw) next.permissionRules = sanitizePermissionRules(raw.permissionRules, base.permissionRules)
   if ('promptTemplates' in raw) next.promptTemplates = sanitizePromptTemplates(raw.promptTemplates, base.promptTemplates)
+  if ('browserPolicy' in raw) next.browserPolicy = sanitizeBrowserPolicy(raw.browserPolicy, base.browserPolicy)
 
   if (next.defaultPermissionMode === 'bypassPermissions' && !next.allowBypassMode) {
     next.defaultPermissionMode = 'default'

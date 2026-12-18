@@ -60,6 +60,78 @@
       </div>
     </section>
 
+    <details class="card" id="policy-card">
+      <summary class="policy-summary">
+        <span class="card-title">Permissions &amp; Domain Scope</span>
+        <span id="policy-summary-badge" class="muted">Standard</span>
+      </summary>
+      <div class="policy-body">
+        <div class="toggle-row">
+          <span class="policy-label">Pause also blocks reads</span>
+          <label class="switch">
+            <input id="pol-pause-reads" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <span class="policy-label">Read pages, tabs &amp; console</span>
+          <label class="switch">
+            <input id="pol-allow-read" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <span class="policy-label">Capture screenshots</span>
+          <label class="switch">
+            <input id="pol-allow-shots" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <span class="policy-label">Click, type &amp; navigate</span>
+          <label class="switch">
+            <input id="pol-allow-interact" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <span class="policy-label">Allow JavaScript eval</span>
+          <label class="switch">
+            <input id="pol-allow-eval" type="checkbox">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <span class="policy-label">Localhost-only mode</span>
+          <label class="switch">
+            <input id="pol-localhost-only" type="checkbox">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <label class="field-label" for="pol-allowed-domains">Allowed domains (optional)</label>
+        <input
+          id="pol-allowed-domains"
+          type="text"
+          class="input mono"
+          placeholder="localhost, *.myapp.test"
+          spellcheck="false"
+        >
+
+        <label class="field-label" for="pol-blocked-domains">Blocked domains (always private)</label>
+        <div class="row-inline">
+          <input
+            id="pol-blocked-domains"
+            type="text"
+            class="input mono grow"
+            placeholder="mail.google.com, *.chase.com"
+            spellcheck="false"
+          >
+          <button id="btn-block-site" type="button" class="btn">Block Site</button>
+        </div>
+      </div>
+    </details>
+
     <section class="card">
       <div class="card-head">
         <span class="card-title">Active Tab</span>

@@ -17,6 +17,7 @@ import {
   VOICE_PRESETS,
   type AccentSetting,
   type AuthSource,
+  type BrowserControlPolicy,
   type BrowserPairingInfo,
   type EffortLevel,
   type FontSizeSetting,
@@ -1170,38 +1171,156 @@ function BrowserTab({ settings, update }: { settings: Settings; update: (patch: 
       </Row>
 
       {settings.browserBridgeEnabled ? (
-        <Row
-          label="Extension Pairing Code"
-          hint="Paste this into the DRE Code Browser Bridge side panel in Chrome. Keep it private."
-          stacked
-        >
-          <div className="key-row">
-            <input
-              className="input mono grow"
-              readOnly
-              aria-label="Chrome extension pairing code"
-              type={revealCode ? 'text' : 'password'}
-              value={pairing?.pairingCode ?? ''}
+        <>
+          <Row
+            label="Extension Pairing Code"
+            hint="Paste this into the DRE Code Browser Bridge side panel in Chrome. Keep it private."
+            stacked
+          >
+            <div className="key-row">
+              <input
+                className="input mono grow"
+                readOnly
+                aria-label="Chrome extension pairing code"
+                type={revealCode ? 'text' : 'password'}
+                value={pairing?.pairingCode ?? ''}
+              />
+              <Button size="sm" onClick={() => setRevealCode((v) => !v)}>
+                {revealCode ? 'Hide' : 'Reveal'}
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                data-testid="browser-copy-pairing"
+                disabled={!pairing?.pairingCode}
+                onClick={() => void copyPairing()}
+              >
+                <Copy size={13} />
+                Copy Code
+              </Button>
+              <Button size="sm" disabled={rotating} onClick={() => void rotateToken()}>
+                <RefreshCw size={13} />
+                Rotate
+              </Button>
+            </div>
+          </Row>
+
+          <Row
+            label="Pause blocks reads & screenshots"
+            hint="When browser control is paused in Chrome, also block read-only page inspection and screenshots."
+          >
+            <Switch
+              label="Pause blocks reads and screenshots"
+              checked={settings.browserPolicy.pauseBlocksReads}
+              onChange={(pauseBlocksReads) =>
+                update({ browserPolicy: { ...settings.browserPolicy, pauseBlocksReads } })
+              }
             />
-            <Button size="sm" onClick={() => setRevealCode((v) => !v)}>
-              {revealCode ? 'Hide' : 'Reveal'}
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
-              data-testid="browser-copy-pairing"
-              disabled={!pairing?.pairingCode}
-              onClick={() => void copyPairing()}
-            >
-              <Copy size={13} />
-              Copy Code
-            </Button>
-            <Button size="sm" disabled={rotating} onClick={() => void rotateToken()}>
-              <RefreshCw size={13} />
-              Rotate
-            </Button>
-          </div>
-        </Row>
+          </Row>
+
+          <Row
+            label="Read pages, tabs & console logs"
+            hint="Allow BrowserListTabs, BrowserReadPage, BrowserConsoleLogs, and BrowserWait."
+          >
+            <Switch
+              label="Allow reading Chrome pages and logs"
+              checked={settings.browserPolicy.allowRead}
+              onChange={(allowRead) => update({ browserPolicy: { ...settings.browserPolicy, allowRead } })}
+            />
+          </Row>
+
+          <Row
+            label="Capture screenshots"
+            hint="Allow BrowserScreenshot so vision-capable models can see the active Chrome tab."
+          >
+            <Switch
+              label="Allow capturing Chrome screenshots"
+              checked={settings.browserPolicy.allowScreenshots}
+              onChange={(allowScreenshots) =>
+                update({ browserPolicy: { ...settings.browserPolicy, allowScreenshots } })
+              }
+            />
+          </Row>
+
+          <Row
+            label="Click, type & navigate"
+            hint="Allow BrowserClick, BrowserType, BrowserPressKey, BrowserScroll, BrowserNavigate, and tab management (still gated by PermissionDock)."
+          >
+            <Switch
+              label="Allow interactive Chrome control"
+              checked={settings.browserPolicy.allowInteract}
+              onChange={(allowInteract) =>
+                update({ browserPolicy: { ...settings.browserPolicy, allowInteract } })
+              }
+            />
+          </Row>
+
+          <Row
+            label="Allow JavaScript evaluation (BrowserEvaluate)"
+            hint="Uses Chrome Debugger Runtime.evaluate inside tabs. Off by default; always prompts in PermissionDock."
+          >
+            <Switch
+              label="Allow JavaScript evaluation"
+              checked={settings.browserPolicy.allowEvaluate}
+              onChange={(allowEvaluate) =>
+                update({ browserPolicy: { ...settings.browserPolicy, allowEvaluate } })
+              }
+            />
+          </Row>
+
+          <Row
+            label="Localhost-only mode"
+            hint="Restrict agent access to localhost / 127.0.0.1 (plus any Allowed domains below)."
+          >
+            <Switch
+              label="Localhost-only browser mode"
+              checked={settings.browserPolicy.localhostOnly}
+              onChange={(localhostOnly) =>
+                update({ browserPolicy: { ...settings.browserPolicy, localhostOnly } })
+              }
+            />
+          </Row>
+
+          <Row
+            label="Allowed domains (optional)"
+            hint="Comma-separated hostnames or *.domain patterns (e.g. localhost, *.myapp.test). Leave blank to allow all non-blocked sites."
+            stacked
+          >
+            <TextSetting
+              label="Allowed browser domains"
+              mono
+              value={settings.browserPolicy.allowedDomains.join(', ')}
+              placeholder="localhost, 127.0.0.1, *.example.com"
+              onCommit={(val) => {
+                const allowedDomains = val
+                  .split(/[,\n]+/)
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+                update({ browserPolicy: { ...settings.browserPolicy, allowedDomains } as BrowserControlPolicy })
+              }}
+            />
+          </Row>
+
+          <Row
+            label="Blocked domains (always private)"
+            hint="Comma-separated domains hidden from BrowserListTabs and blocked from all reads, screenshots, and actions."
+            stacked
+          >
+            <TextSetting
+              label="Blocked browser domains"
+              mono
+              value={settings.browserPolicy.blockedDomains.join(', ')}
+              placeholder="mail.google.com, *.chase.com, 1password.com"
+              onCommit={(val) => {
+                const blockedDomains = val
+                  .split(/[,\n]+/)
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+                update({ browserPolicy: { ...settings.browserPolicy, blockedDomains } as BrowserControlPolicy })
+              }}
+            />
+          </Row>
+        </>
       ) : null}
 
       <Row

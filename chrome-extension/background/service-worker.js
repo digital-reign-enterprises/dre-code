@@ -18,16 +18,113 @@ const RESTRICTED_PREFIXES = [
   'https://chrome.google.com/webstore'
 ];
 
-const MUTATING_METHODS = new Set([
+const DEFAULT_POLICY = {
+  pauseBlocksReads: true,
+  allowRead: true,
+  allowScreenshots: true,
+  allowInteract: true,
+  allowEvaluate: false,
+  localhostOnly: false,
+  allowedDomains: [],
+  blockedDomains: []
+};
+
+const READ_METHODS = new Set(['list_tabs', 'read_page', 'console_logs', 'wait']);
+const INTERACT_METHODS = new Set([
   'navigate',
   'new_tab',
   'close_tab',
   'click',
   'type',
   'press_key',
-  'scroll',
-  'evaluate'
+  'scroll'
 ]);
+
+const MUTATING_METHODS = new Set([...INTERACT_METHODS, 'evaluate']);
+
+function sanitizeDomainList(raw) {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of raw.slice(0, 100)) {
+    if (typeof item !== 'string') continue;
+    const clean = item.trim().toLowerCase().replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/:\d+$/, '');
+    if (!clean || clean.length > 253 || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+  }
+  return out;
+}
+
+function sanitizePolicy(raw, fallback = DEFAULT_POLICY) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...fallback };
+  const b = (k, def) => (typeof raw[k] === 'boolean' ? raw[k] : def);
+  return {
+    pauseBlocksReads: b('pauseBlocksReads', fallback.pauseBlocksReads),
+    allowRead: b('allowRead', fallback.allowRead),
+    allowScreenshots: b('allowScreenshots', fallback.allowScreenshots),
+    allowInteract: b('allowInteract', fallback.allowInteract),
+    allowEvaluate: b('allowEvaluate', fallback.allowEvaluate),
+    localhostOnly: b('localhostOnly', fallback.localhostOnly),
+    allowedDomains: 'allowedDomains' in raw ? sanitizeDomainList(raw.allowedDomains) : [...fallback.allowedDomains],
+    blockedDomains: 'blockedDomains' in raw ? sanitizeDomainList(raw.blockedDomains) : [...fallback.blockedDomains]
+  };
+}
+
+function isLocalhostHost(host) {
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    host.endsWith('.localhost')
+  );
+}
+
+function hostMatchesPattern(host, pattern) {
+  const p = String(pattern || '').trim().toLowerCase();
+  if (!p) return false;
+  if (p.startsWith('*.')) {
+    const base = p.slice(2);
+    return host === base || host.endsWith(`.${base}`);
+  }
+  return host === p || host.endsWith(`.${p}`);
+}
+
+function checkUrlPolicy(rawUrl, policy) {
+  if (!rawUrl) return { allowed: false, reason: 'Tab has no URL.' };
+  let host = '';
+  try {
+    host = new URL(rawUrl).hostname.toLowerCase();
+  } catch {
+    return { allowed: false, reason: `Invalid URL: ${rawUrl}` };
+  }
+  if (!host) return { allowed: false, reason: 'URL has no hostname.' };
+  if (policy.blockedDomains.some((pat) => hostMatchesPattern(host, pat))) {
+    return { allowed: false, reason: `Domain "${host}" is blocked by browser privacy rules.` };
+  }
+  if (policy.localhostOnly) {
+    const explicitlyAllowed = policy.allowedDomains.some((pat) => hostMatchesPattern(host, pat));
+    if (!isLocalhostHost(host) && !explicitlyAllowed) {
+      return { allowed: false, reason: `Localhost-only mode is enabled; "${host}" is outside allowed domains.` };
+    }
+    return { allowed: true };
+  }
+  if (policy.allowedDomains.length > 0) {
+    if (!policy.allowedDomains.some((pat) => hostMatchesPattern(host, pat))) {
+      return { allowed: false, reason: `Domain "${host}" is not in the allowed domains list.` };
+    }
+  }
+  return { allowed: true };
+}
+
+function assertTabPolicy(tab, policy) {
+  if (!tab?.url) return;
+  const check = checkUrlPolicy(tab.url, policy);
+  if (!check.allowed) {
+    throw new Error(check.reason || 'Tab access blocked by browser domain policy.');
+  }
+}
 
 let socket = null;
 let connecting = false;
@@ -40,8 +137,10 @@ async function getConfig() {
     port: DEFAULT_PORT,
     token: '',
     paused: false,
-    autoConnect: true
+    autoConnect: true,
+    policy: DEFAULT_POLICY
   });
+  stored.policy = sanitizePolicy(stored.policy, DEFAULT_POLICY);
   return stored;
 }
 
@@ -191,17 +290,40 @@ async function downscaleDataUrl(dataUrl, format, quality, maxWidth) {
 
 async function handleRpc(method, params) {
   const cfg = await getConfig();
-  if (cfg.paused && MUTATING_METHODS.has(method)) {
+  const policy = cfg.policy || DEFAULT_POLICY;
+
+  if (cfg.paused && (policy.pauseBlocksReads || MUTATING_METHODS.has(method))) {
     throw new Error('Browser control is paused in the DRE Code Chrome extension.');
+  }
+  if (READ_METHODS.has(method) && !policy.allowRead) {
+    throw new Error('Reading Chrome pages and tabs is disabled.');
+  }
+  if (method === 'screenshot' && !policy.allowScreenshots) {
+    throw new Error('Capturing Chrome screenshots is disabled.');
+  }
+  if (INTERACT_METHODS.has(method) && !policy.allowInteract) {
+    throw new Error('Interactive Chrome control (click/type/navigate) is disabled.');
+  }
+  if (method === 'evaluate' && !policy.allowEvaluate) {
+    throw new Error('JavaScript evaluation (BrowserEvaluate) is disabled.');
+  }
+  if ((method === 'navigate' || method === 'new_tab') && typeof params.url === 'string' && params.url.trim()) {
+    const check = checkUrlPolicy(params.url, policy);
+    if (!check.allowed) throw new Error(check.reason || 'Navigation blocked by browser domain policy.');
   }
 
   switch (method) {
     case 'list_tabs': {
-      const tabs = await listCleanTabs(params.windowId);
+      const allTabs = await listCleanTabs(params.windowId);
+      const hasFilter = policy.localhostOnly || policy.allowedDomains.length > 0 || policy.blockedDomains.length > 0;
+      const tabs = hasFilter
+        ? allTabs.filter((t) => !t.url || isRestrictedUrl(t.url) ? false : checkUrlPolicy(t.url, policy).allowed)
+        : allTabs;
       return { tabs };
     }
     case 'navigate': {
       const tab = await resolveTab(params.tabId);
+      if (!params.url) assertTabPolicy(tab, policy);
       if (params.url) {
         await chrome.tabs.update(tab.id, { url: params.url });
       } else if (params.action === 'back') {
@@ -223,6 +345,8 @@ async function handleRpc(method, params) {
       return { tabId: updated.id, url: updated.url, title: updated.title };
     }
     case 'close_tab': {
+      const tab = await resolveTab(params.tabId);
+      assertTabPolicy(tab, policy);
       await chrome.tabs.remove(params.tabId);
       return { closed: true, tabId: params.tabId };
     }
@@ -231,6 +355,7 @@ async function handleRpc(method, params) {
       if (isRestrictedUrl(tab.url)) {
         throw new Error(`Cannot capture restricted browser page: ${tab.url}`);
       }
+      assertTabPolicy(tab, policy);
       if (typeof params.tabId === 'number' && !tab.active) {
         await chrome.tabs.update(tab.id, { active: true });
         await new Promise((r) => setTimeout(r, 120));
@@ -247,26 +372,32 @@ async function handleRpc(method, params) {
     }
     case 'read_page': {
       const tab = await resolveTab(params.tabId);
+      assertTabPolicy(tab, policy);
       return await sendTabContent(tab.id, tab.url, { type: 'READ_PAGE', params });
     }
     case 'click': {
       const tab = await resolveTab(params.tabId);
+      assertTabPolicy(tab, policy);
       return await sendTabContent(tab.id, tab.url, { type: 'CLICK', params });
     }
     case 'type': {
       const tab = await resolveTab(params.tabId);
+      assertTabPolicy(tab, policy);
       return await sendTabContent(tab.id, tab.url, { type: 'TYPE', params });
     }
     case 'press_key': {
       const tab = await resolveTab(params.tabId);
+      assertTabPolicy(tab, policy);
       return await sendTabContent(tab.id, tab.url, { type: 'PRESS_KEY', params });
     }
     case 'scroll': {
       const tab = await resolveTab(params.tabId);
+      assertTabPolicy(tab, policy);
       return await sendTabContent(tab.id, tab.url, { type: 'SCROLL', params });
     }
     case 'wait': {
       const tab = await resolveTab(params.tabId);
+      assertTabPolicy(tab, policy);
       return await sendTabContent(tab.id, tab.url, { type: 'WAIT', params });
     }
     case 'console_logs': {
@@ -274,6 +405,7 @@ async function handleRpc(method, params) {
       if (isRestrictedUrl(tab.url)) {
         throw new Error(`Cannot read console logs on restricted page: ${tab.url}`);
       }
+      assertTabPolicy(tab, policy);
       await chrome.scripting.executeScript({
         target: { tabId: tab.id },
         world: 'MAIN',
@@ -297,6 +429,7 @@ async function handleRpc(method, params) {
       if (isRestrictedUrl(tab.url)) {
         throw new Error(`Cannot evaluate JavaScript on restricted page: ${tab.url}`);
       }
+      assertTabPolicy(tab, policy);
       const target = { tabId: tab.id };
       await chrome.debugger.attach(target, '1.3');
       try {
@@ -382,7 +515,23 @@ async function connectBridge(force = false) {
     }
 
     if (msg.type === 'hello_ack') {
+      if (msg.policy) {
+        const current = await getConfig();
+        const synced = sanitizePolicy(msg.policy, current.policy);
+        await chrome.storage.local.set({ policy: synced });
+      }
       await setSessionState({ status: 'connected', appVersion: msg.appVersion || null, lastError: null });
+      return;
+    }
+    if (msg.type === 'policy_update' && msg.policy) {
+      const current = await getConfig();
+      const synced = sanitizePolicy(msg.policy, current.policy);
+      await chrome.storage.local.set({ policy: synced });
+      try {
+        await chrome.runtime.sendMessage({ type: 'STATE_UPDATED' });
+      } catch {
+        // ignore
+      }
       return;
     }
     if (msg.type === 'hello_error') {
@@ -589,6 +738,38 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           await updateBadge();
           await pushStateToHost();
           sendResponse({ ok: true });
+          break;
+        }
+        case 'UPDATE_POLICY': {
+          const cfg = await getConfig();
+          const nextPolicy = sanitizePolicy({ ...cfg.policy, ...(message.patch || {}) }, cfg.policy);
+          await chrome.storage.local.set({ policy: nextPolicy });
+          sendWsJson({ type: 'policy_from_extension', policy: nextPolicy });
+          try {
+            await chrome.runtime.sendMessage({ type: 'STATE_UPDATED' });
+          } catch {
+            // ignore
+          }
+          sendResponse({ ok: true, policy: nextPolicy });
+          break;
+        }
+        case 'BLOCK_ACTIVE_DOMAIN': {
+          const tab = await resolveTab();
+          if (!tab?.url || isRestrictedUrl(tab.url)) {
+            throw new Error('Active tab has no blockable http(s) domain.');
+          }
+          const host = new URL(tab.url).hostname.toLowerCase();
+          const cfg = await getConfig();
+          const blocked = sanitizeDomainList([...cfg.policy.blockedDomains, host]);
+          const nextPolicy = { ...cfg.policy, blockedDomains: blocked };
+          await chrome.storage.local.set({ policy: nextPolicy });
+          sendWsJson({ type: 'policy_from_extension', policy: nextPolicy });
+          try {
+            await chrome.runtime.sendMessage({ type: 'STATE_UPDATED' });
+          } catch {
+            // ignore
+          }
+          sendResponse({ ok: true, host, policy: nextPolicy });
           break;
         }
         case 'CLEAR_LOG': {
