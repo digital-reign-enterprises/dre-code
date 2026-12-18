@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DRE Code Browser Bridge",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Connect Google Chrome to DRE Code so AI coding agents can inspect pages, capture screenshots, read console logs, and interact with tabs.",
   "permissions": [
     "tabs",
