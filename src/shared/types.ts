@@ -762,6 +762,10 @@ export interface Settings {
   permissionRules: PermissionRule[]
   /** Reusable saved prompt templates for quick launch in Prompt Library & Command Palette. */
   promptTemplates: PromptTemplate[]
+  /** Enable DRE Code's localhost WebSocket bridge for the Chrome browser extension. */
+  browserBridgeEnabled: boolean
+  /** Preferred localhost port for the Chrome browser extension WebSocket bridge (0 = dynamic). */
+  browserBridgePort: number
 }
 
 export interface PromptTemplate {
@@ -847,7 +851,9 @@ export const DEFAULT_SETTINGS: Settings = {
   autoVerifyEnabled: false,
   autoVerifyCommand: '',
   permissionRules: [],
-  promptTemplates: [...DEFAULT_PROMPT_TEMPLATES]
+  promptTemplates: [...DEFAULT_PROMPT_TEMPLATES],
+  browserBridgeEnabled: true,
+  browserBridgePort: 47821
 }
 
 export type AuthSource = 'saved_key' | 'env_key' | 'local_provider' | 'none'
@@ -1088,4 +1094,57 @@ export type PreviewPopoutAction =
       kind: 'dock_back'
       sessionId: string
       target: string
+    }
+
+// ---------------------------------------------------------------- Chrome browser bridge
+
+export interface BrowserTabInfo {
+  id: number
+  windowId: number
+  active: boolean
+  title: string
+  url: string
+  status?: string
+}
+
+export interface BrowserBridgeStatus {
+  enabled: boolean
+  running: boolean
+  port: number | null
+  connected: boolean
+  paused: boolean
+  browserName: string | null
+  extensionVersion: string | null
+  activeTab: BrowserTabInfo | null
+  tabCount: number
+  error: string | null
+}
+
+export interface BrowserPairingInfo {
+  port: number | null
+  token: string
+  pairingCode: string
+  extensionDir: string
+}
+
+export type BrowserExtensionAction =
+  | {
+      kind: 'context_file'
+      sessionId: string | null
+      label: string
+      contextFile: ContextFileAttachment & { size: number }
+    }
+  | {
+      kind: 'snap_image'
+      sessionId: string | null
+      label: string
+      image: ImageAttachment
+      width: number
+      height: number
+    }
+  | {
+      kind: 'send_errors'
+      sessionId: string | null
+      label: string
+      prompt: string
     }

@@ -16,6 +16,7 @@ import { GitService } from './services/git'
 import { PreviewServer } from './services/preview-server'
 import { PreviewWindowManager } from './services/preview-windows'
 import { BackgroundProcessService } from './services/processes'
+import { BrowserBridgeService } from './services/browser-bridge'
 import { TerminalService } from './services/terminals'
 import { VoiceService } from './services/voice'
 import { SettingsStore } from './settings'
@@ -86,7 +87,8 @@ async function main(): Promise<void> {
     }
   )
 
-  const tools = new WorkspaceToolRegistry(files, rules, processes)
+  const browserBridge = new BrowserBridgeService(settings, app.getVersion())
+  const tools = new WorkspaceToolRegistry(files, rules, processes, browserBridge)
   const providers = new ProviderRegistry(settings)
   const mcpClients = new McpClientManager()
 
@@ -143,6 +145,7 @@ async function main(): Promise<void> {
   const mcpWorkspace = new McpWorkspaceServer(settings, sessions, git)
   mcpWorkspace.setActiveSessionGetter(() => lastActiveSessionId)
   await mcpWorkspace.sync()
+  await browserBridge.sync()
 
   const preview = new PreviewServer(
     files,
@@ -166,9 +169,87 @@ async function main(): Promise<void> {
     send('settings.changed', next)
     tray?.refreshMenu()
     void mcpWorkspace.sync()
+    void browserBridge.sync()
     if (!mock) void mcpClients.sync(next.mcpServers)
   })
   settings.on('auth', (state) => send('auth.changed', state))
+
+  browserBridge.on('change', (status) => send('browser.changed', status))
+  browserBridge.on('context', (push) => {
+    const targetSessionId = lastActiveSessionId ?? sessions.list().find((s) => !s.archived)?.id ?? null
+    if (push.kind === 'page') {
+      const content = [
+        `URL: ${push.url}`,
+        `Title: ${push.title}`,
+        ...(push.selection ? [`\nSelected text:\n${push.selection}`] : []),
+        ...(push.text ? [`\nVisible page text:\n${push.text}`] : [])
+      ].join('\n')
+      send('browser.action', {
+        kind: 'context_file',
+        sessionId: targetSessionId,
+        label: push.title || push.url || 'Chrome Page',
+        contextFile: {
+          name: `chrome-page-${Date.now().toString(36)}.txt`,
+          path: push.url || 'chrome://active-tab',
+          content,
+          size: Buffer.byteLength(content, 'utf8')
+        }
+      })
+    } else if (push.kind === 'element') {
+      const content = [
+        `URL: ${push.url}`,
+        `Title: ${push.title}`,
+        `Selector: ${push.selector}`,
+        `Tag: <${push.tag}>`,
+        ...(push.rect ? [`Dimensions: ${Math.round(push.rect.width)}x${Math.round(push.rect.height)}`] : []),
+        ...(push.styles ? [`Computed styles: ${JSON.stringify(push.styles)}`] : []),
+        ...(push.text ? [`\nText:\n${push.text}`] : []),
+        ...(push.html ? [`\nHTML:\n${push.html}`] : [])
+      ].join('\n')
+      send('browser.action', {
+        kind: 'context_file',
+        sessionId: targetSessionId,
+        label: push.selector || `<${push.tag}>`,
+        contextFile: {
+          name: `chrome-element-${Date.now().toString(36)}.txt`,
+          path: `${push.url} (${push.selector})`,
+          content,
+          size: Buffer.byteLength(content, 'utf8')
+        }
+      })
+    } else if (push.kind === 'screenshot') {
+      send('browser.action', {
+        kind: 'snap_image',
+        sessionId: targetSessionId,
+        label: push.title || push.url || 'Chrome Screenshot',
+        image: {
+          name: `chrome-screenshot-${Date.now().toString(36)}.${push.mediaType === 'image/jpeg' ? 'jpg' : 'png'}`,
+          mediaType: push.mediaType,
+          dataBase64: push.dataBase64
+        },
+        width: push.width,
+        height: push.height
+      })
+    } else if (push.kind === 'console_errors') {
+      const lines = push.entries.map(
+        (e) => `[${e.level}] ${e.message}${e.source ? ` (${e.source})` : ''}`
+      )
+      const prompt = [
+        `Please diagnose these console/network errors from Chrome (${push.url}):`,
+        '',
+        '```',
+        ...lines,
+        '```'
+      ].join('\n')
+      send('browser.action', {
+        kind: 'send_errors',
+        sessionId: targetSessionId,
+        label: `${push.entries.length} console/network error${push.entries.length === 1 ? '' : 's'}`,
+        prompt
+      })
+    }
+    focusWindow()
+  })
 
   registerIpc({
     window: () => mainWindow,
@@ -187,6 +268,7 @@ async function main(): Promise<void> {
     emitPreviewAction: (action) => send('preview.action', action),
     processes,
     voice,
+    browserBridge,
     mock,
     onActiveSessionObserved: (sessionId) => {
       lastActiveSessionId = sessionId
@@ -255,6 +337,7 @@ async function main(): Promise<void> {
       preview.stop(),
       sessions.dispose(),
       mcpWorkspace.stop(),
+      browserBridge.stop(),
       mcpClients.dispose()
     ]).finally(() => {
       cleanedUp = true

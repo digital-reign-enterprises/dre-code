@@ -17,6 +17,7 @@ export interface ToolResultView {
   text: string
   isError: boolean
   imageCount: number
+  images?: { mediaType: string; dataUrl: string }[]
   /** The tool's structured output object, when attached. */
   structured: unknown
 }
@@ -297,19 +298,30 @@ function hasItem(state: TranscriptState, id: string): boolean {
   return state.internal.parents.has(id)
 }
 
-/** Flattens a tool_result `content` value into display text. */
-export function toolResultText(content: unknown): { text: string; imageCount: number } {
+/** Flattens a tool_result `content` value into display text and optional image data URLs. */
+export function toolResultText(content: unknown): {
+  text: string
+  imageCount: number
+  images?: { mediaType: string; dataUrl: string }[]
+} {
   if (typeof content === 'string') return { text: content, imageCount: 0 }
   if (!Array.isArray(content)) return { text: '', imageCount: 0 }
   const parts: string[] = []
+  const images: { mediaType: string; dataUrl: string }[] = []
   let imageCount = 0
   for (const block of content) {
     if (!isObj(block)) continue
     if (block.type === 'text') parts.push(str(block.text))
-    else if (block.type === 'image') imageCount += 1
-    else if (typeof block.type === 'string') parts.push(`[${block.type}]`)
+    else if (block.type === 'image') {
+      imageCount += 1
+      const src = isObj(block.source) ? block.source : null
+      if (src && src.type === 'base64' && typeof src.data === 'string' && images.length < 2) {
+        const mediaType = typeof src.media_type === 'string' ? src.media_type : 'image/png'
+        images.push({ mediaType, dataUrl: `data:${mediaType};base64,${src.data}` })
+      }
+    } else if (typeof block.type === 'string') parts.push(`[${block.type}]`)
   }
-  return { text: parts.join('\n'), imageCount }
+  return { text: parts.join('\n'), imageCount, ...(images.length > 0 ? { images } : {}) }
 }
 
 const ASSISTANT_ERRORS: Record<string, string> = {
@@ -491,7 +503,7 @@ function applyToolResult(
   structured: unknown
 ): TranscriptState {
   if (!hasItem(state, toolId)) return state
-  const { text, imageCount } = toolResultText(content)
+  const { text, imageCount, images } = toolResultText(content)
   const next = updateTool(state, toolId, (tool) => {
     let status: ToolStatus = 'done'
     if (isError) {
@@ -499,7 +511,11 @@ function applyToolResult(
       else if (tool.decision === 'cancelled' || INTERRUPTED_RESULT.test(text.trim())) status = 'interrupted'
       else status = 'error'
     }
-    return { ...tool, status, result: { text, isError, imageCount, structured: structured ?? null } }
+    return {
+      ...tool,
+      status,
+      result: { text, isError, imageCount, ...(images ? { images } : {}), structured: structured ?? null }
+    }
   })
   return isError ? next : applyToolResultSideEffects(next, toolId, structured)
 }

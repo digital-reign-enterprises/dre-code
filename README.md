@@ -28,6 +28,7 @@ Pick a project folder, choose any cloud or local AI model—or connect an extern
 - **Local Neural Voice & Zero-Key Web Search**: Built-in **Whisper** speech-to-text + **Kokoro-82M** neural TTS (plus optional ElevenLabs/Groq/OpenAI API overrides), and built-in zero-key web search/fetch (DuckDuckGo, Wikipedia, StackOverflow, Hacker News, GitHub, plus optional SearXNG/Tavily/Brave).
 - **Universal Project Instructions**: Automatically loads `AGENTS.md` and `.dre/instructions.md` (with optional compatibility for `CLAUDE.md` and `.cursorrules`), plus `.dre/skills/` and `~/.dre-code/skills/` slash commands.
 - **Cross-Machine Profile Sync & Release Checker**: Export/import a secret-free JSON bundle of settings, providers, MCP configs, prompt templates, and global skills, and check **GitHub Releases** for newer versions.
+- **Chrome Browser Control Extension**: Pair the bundled Manifest V3 extension (`chrome-extension/`) over a token-authenticated localhost WebSocket bridge so agents can list tabs, read DOM refs, capture vision screenshots, inspect console/network logs, click, type, and navigate Chrome—or push pages, elements, and errors directly from Chrome into DRE Code.
 
 ---
 
@@ -51,6 +52,7 @@ npm run dev        # launch with hot reload
 | `npm run test:e2e` | Build and run Playwright UI E2E suite (`DRE_CODE_MOCK=1`) |
 | `npm run test:engine` | Build and smoke-test the real native engine + MCP stdio bridge against a local mock server (zero network/cost) |
 | `npm run package` | Build unpacked app directory in `release/` |
+| `npm run pack:extension` | Package `chrome-extension/` into `release/dre-code-chrome-extension.zip` |
 | `npm run dist:win` / `dist:mac` / `dist:linux` | Package OS-specific installers (NSIS, DMG/ZIP, AppImage/deb) |
 
 ---

@@ -177,8 +177,10 @@ export function TitleBar() {
   const activeId = useApp((state) => state.activeId)
   const accent = useApp((state) => state.settings.accent)
   const processes = useApp((state) => state.processes)
+  const browser = useApp((state) => state.browser)
   const setUi = useApp((state) => state.setUi)
   const openRightPane = useApp((state) => state.openRightPane)
+  const openSettings = useApp((state) => state.openSettings)
   const openGuide = useApp((state) => state.openGuide)
   const forkWorktree = useApp((state) => state.forkWorktree)
   const updateSettings = useApp((state) => state.updateSettings)
@@ -323,6 +325,22 @@ export function TitleBar() {
                 <span>
                   {runningServers.length} {runningServers.length === 1 ? 'server' : 'servers'}
                 </span>
+              </button>
+            ) : null}
+            {browser?.connected ? (
+              <button
+                type="button"
+                className={browser.paused ? 'badge badge--warn titlebar__servers no-drag' : 'badge badge--accent titlebar__servers no-drag'}
+                data-testid="titlebar-chrome-status"
+                title={
+                  browser.activeTab?.title
+                    ? `${browser.browserName ?? 'Chrome'} (${browser.tabCount} tabs) — ${browser.activeTab.title}`
+                    : `${browser.browserName ?? 'Chrome'} connected (${browser.tabCount} tabs)`
+                }
+                onClick={() => openSettings('browser')}
+              >
+                <span className={browser.paused ? 'dot dot--waiting' : 'dot dot--running'} aria-hidden="true" />
+                <span>{browser.paused ? 'Chrome (Paused)' : 'Chrome'}</span>
               </button>
             ) : null}
           </div>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DRE Code Browser Bridge</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <div class="panel">
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon-32.png" alt="DRE Code" width="22" height="22" class="brand-logo">
+        <div>
+          <h1>DRE Code</h1>
+          <p class="subtitle">Browser Bridge</p>
+        </div>
+      </div>
+      <span id="status-badge" class="badge badge--off">Disconnected</span>
+    </header>
+
+    <section id="error-banner" class="banner banner--error hidden" role="alert"></section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">Connection</span>
+        <span id="app-version" class="muted"></span>
+      </div>
+
+      <label class="field-label" for="pairing-input">Pairing Code or Token</label>
+      <input
+        id="pairing-input"
+        type="password"
+        class="input mono"
+        placeholder="dre-browser://47821/..."
+        autocomplete="off"
+        spellcheck="false"
+      >
+
+      <div class="row-inline">
+        <div class="port-wrap">
+          <label class="field-label" for="port-input">Port</label>
+          <input id="port-input" type="number" class="input mono" min="1024" max="65535" value="47821">
+        </div>
+        <button id="connect-btn" type="button" class="btn btn--primary grow">Connect</button>
+        <button id="disconnect-btn" type="button" class="btn hidden">Disconnect</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="toggle-row">
+        <div>
+          <div class="card-title">Allow Agent Control</div>
+          <div class="muted">Pause to block clicks, typing, and navigation</div>
+        </div>
+        <label class="switch">
+          <input id="control-toggle" type="checkbox" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="card-title">Active Tab</span>
+        <span id="tab-count" class="muted"></span>
+      </div>
+      <div id="active-tab-title" class="tab-title">No active tab</div>
+      <div id="active-tab-url" class="tab-url muted"></div>
+
+      <div class="actions-grid">
+        <button id="btn-send-page" type="button" class="btn">Send Page</button>
+        <button id="btn-snap" type="button" class="btn">Snap Screenshot</button>
+        <button id="btn-pick" type="button" class="btn">Pick Element</button>
+        <button id="btn-errors" type="button" class="btn">Console Errors</button>
+      </div>
+      <div id="action-feedback" class="feedback hidden" role="status"></div>
+    </section>
+
+    <section class="card card--log">
+      <div class="card-head">
+        <span class="card-title">Agent Activity</span>
+        <button id="clear-log-btn" type="button" class="btn-link">Clear</button>
+      </div>
+      <ul id="activity-list" class="activity-list">
+        <li class="activity-empty">No browser commands yet.</li>
+      </ul>
+    </section>
+  </div>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

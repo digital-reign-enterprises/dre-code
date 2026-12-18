@@ -56,6 +56,7 @@ export async function buildSessionSystemPrompt(options: {
   isLocalModel?: boolean
   suggestedProjectDir?: string | null
   webSearchEnabled?: boolean
+  browserConnected?: boolean
   repoMapMarkdown?: string
   skillsMarkdown?: string
 }): Promise<ProjectContextResult> {
@@ -72,6 +73,7 @@ export async function buildSessionSystemPrompt(options: {
     isLocalModel = false,
     suggestedProjectDir = null,
     webSearchEnabled = true,
+    browserConnected = false,
     repoMapMarkdown = '',
     skillsMarkdown = ''
   } = options
@@ -172,6 +174,15 @@ export async function buildSessionSystemPrompt(options: {
         projectBlocks.push(`### Project Instructions (${label})\n\n${clipped}`)
       }
     }
+  }
+
+  if (browserConnected) {
+    baseLines.push(
+      '',
+      'LIVE CHROME BROWSER CONTROL (CONNECTED):',
+      '- The DRE Code Chrome Extension is connected. You can inspect tabs with `BrowserListTabs`, read DOM & interactive element refs (`e1`, `e2`, ...) with `BrowserReadPage`, capture visual screenshots with `BrowserScreenshot`, read console/network errors with `BrowserConsoleLogs`, and interact via `BrowserNavigate`, `BrowserClick`, `BrowserType`, `BrowserPressKey`, `BrowserScroll`, `BrowserWait`, and `BrowserEvaluate`.',
+      '- Always call `BrowserReadPage` or `BrowserScreenshot` before clicking/typing so you target exact element refs (`e1`, `e2`, ...).'
+    )
   }
 
   if (repoMapMarkdown.trim()) {

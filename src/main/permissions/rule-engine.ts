@@ -18,6 +18,25 @@ export type RuleEvaluation =
       decisionReason?: string
     }
 
+const BROWSER_READ_TOOLS = new Set([
+  'BrowserListTabs',
+  'BrowserReadPage',
+  'BrowserScreenshot',
+  'BrowserConsoleLogs',
+  'BrowserWait'
+])
+
+const BROWSER_ACTION_TOOLS = new Set([
+  'BrowserNavigate',
+  'BrowserNewTab',
+  'BrowserCloseTab',
+  'BrowserClick',
+  'BrowserType',
+  'BrowserPressKey',
+  'BrowserScroll',
+  'BrowserEvaluate'
+])
+
 const ALWAYS_SAFE_TOOLS = new Set([
   'Read',
   'Glob',
@@ -28,7 +47,8 @@ const ALWAYS_SAFE_TOOLS = new Set([
   'TaskUpdate',
   'TaskGet',
   'TaskList',
-  'EnterPlanMode'
+  'EnterPlanMode',
+  ...BROWSER_READ_TOOLS
 ])
 
 const EDIT_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'MakeDirectory', 'NotebookEdit'])
@@ -137,7 +157,7 @@ export function matchesRule(rule: PermissionRule, toolName: string, input: Recor
     return rel === pat || rel.startsWith(`${pat}/`)
   }
 
-  if (toolName === 'WebFetch') {
+  if (toolName === 'WebFetch' || toolName === 'BrowserNavigate' || toolName === 'BrowserNewTab') {
     const host = extractUrlHost(input.url)
     return host !== null && host === rule.pattern.toLowerCase()
   }
@@ -173,6 +193,23 @@ export function buildSuggestions(toolName: string, input: Record<string, unknown
         { scope: 'project', toolName: 'WebFetch', pattern: host, label: `Always allow fetching from ${host} in this project` }
       ]
     }
+  }
+
+  if (toolName === 'BrowserNavigate' || toolName === 'BrowserNewTab') {
+    const host = extractUrlHost(input.url)
+    if (host) {
+      return [
+        { scope: 'session', toolName, pattern: host, label: `Allow navigating to ${host} in this session` },
+        { scope: 'project', toolName, pattern: host, label: `Always allow navigating to ${host} in this project` }
+      ]
+    }
+  }
+
+  if (BROWSER_ACTION_TOOLS.has(toolName)) {
+    return [
+      { scope: 'session', toolName, pattern: null, label: `Allow ${toolName} in this session` },
+      { scope: 'project', toolName, pattern: null, label: `Always allow ${toolName} in this project` }
+    ]
   }
 
   if (toolName === 'WebSearch' || toolCategory(toolName) === 'mcp' || toolName === 'Agent') {
@@ -331,7 +368,12 @@ export class PermissionRuleEngine {
     }
 
     if (permissionMode === 'auto') {
-      if (EDIT_TOOLS.has(toolName) || toolName === 'WebFetch' || toolName === 'WebSearch') {
+      if (
+        EDIT_TOOLS.has(toolName) ||
+        toolName === 'WebFetch' ||
+        toolName === 'WebSearch' ||
+        (BROWSER_ACTION_TOOLS.has(toolName) && toolName !== 'BrowserEvaluate')
+      ) {
         return { action: 'allow' }
       }
       if (SHELL_TOOLS.has(toolName)) {
@@ -351,14 +393,19 @@ export class PermissionRuleEngine {
 
     const suggestions = buildSuggestions(toolName, input)
     const command = SHELL_TOOLS.has(toolName) && typeof input.command === 'string' ? input.command : ''
-    const defaultToNo = command ? RISKY_SHELL.test(command) : false
+    const isBrowserEval = toolName === 'BrowserEvaluate'
+    const defaultToNo = command ? RISKY_SHELL.test(command) : isBrowserEval
 
     return {
       action: 'ask',
       suggestions,
       canAlwaysAllow: suggestions.length > 0,
       defaultToNo,
-      decisionReason: defaultToNo ? 'Destructive command pattern detected.' : undefined
+      decisionReason: isBrowserEval
+        ? 'Runs JavaScript inside the live browser tab.'
+        : defaultToNo
+          ? 'Destructive command pattern detected.'
+          : undefined
     }
   }
 }

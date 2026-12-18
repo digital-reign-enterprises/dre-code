@@ -41,6 +41,7 @@ import {
   writeGlobalSkills
 } from './services/sync-updates'
 import type { BackgroundProcessService } from './services/processes'
+import type { BrowserBridgeService } from './services/browser-bridge'
 import type { TerminalService } from './services/terminals'
 import type { VoiceService } from './services/voice'
 import type { SettingsStore } from './settings'
@@ -63,6 +64,7 @@ export interface IpcDeps {
   emitPreviewAction: (action: PreviewPopoutAction) => void
   processes: BackgroundProcessService
   voice: VoiceService
+  browserBridge?: BrowserBridgeService
   mock: boolean
   onActiveSessionObserved?: (sessionId: string) => void
 }
@@ -137,7 +139,8 @@ export function registerIpc(deps: IpcDeps): void {
     preview,
     previewWindows,
     processes,
-    voice
+    voice,
+    browserBridge
   } = deps
   let activeSenderWindow: BrowserWindow | null = null
 
@@ -647,7 +650,44 @@ export function registerIpc(deps: IpcDeps): void {
     'voice.warmup': () => voice.warmup(true),
     'voice.transcribe': (pcm16Base64) => voice.transcribePcm16k(str(pcm16Base64, 16_000_000)),
     'voice.synthesize': (text, voiceId) =>
-      voice.synthesizeSpeech(str(text, 4000), voiceId === undefined ? undefined : str(voiceId, 64))
+      voice.synthesizeSpeech(str(text, 4000), voiceId === undefined ? undefined : str(voiceId, 64)),
+
+    'browser.state': () =>
+      browserBridge?.status() ?? {
+        enabled: false,
+        running: false,
+        port: null,
+        connected: false,
+        paused: false,
+        browserName: null,
+        extensionVersion: null,
+        activeTab: null,
+        tabCount: 0,
+        error: null
+      },
+    'browser.pairing': () =>
+      browserBridge?.pairingInfo() ?? {
+        port: null,
+        token: '',
+        pairingCode: '',
+        extensionDir: ''
+      },
+    'browser.openExtensionFolder': async () => {
+      const dir = browserBridge?.pairingInfo().extensionDir
+      if (dir) await shell.openPath(dir)
+    },
+    'browser.rotateToken': async () => {
+      await settings.rotateBrowserToken()
+      browserBridge?.disconnectClient('Pairing token rotated')
+      return (
+        browserBridge?.pairingInfo() ?? {
+          port: null,
+          token: settings.browserBridgeToken(),
+          pairingCode: '',
+          extensionDir: ''
+        }
+      )
+    }
   }
 
   for (const channel of INVOKE_CHANNELS) {

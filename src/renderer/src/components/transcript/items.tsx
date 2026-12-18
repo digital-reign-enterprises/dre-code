@@ -354,9 +354,35 @@ function Output({ item, ansi = false, onlyErrors = false, maxLines }: { item: To
   if (onlyErrors && !result.isError) return null
   let text = ansi ? stripAnsi(result.text) : result.text
   text = limitLines(text, maxLines ?? MAX_OUTPUT_LINES)
+  const hasImages = Boolean(result.images && result.images.length > 0)
   if (!text.trim() && result.imageCount === 0) return <div className="t-empty">No output</div>
-  const images = result.imageCount > 0 ? `\n[${result.imageCount} image${result.imageCount === 1 ? '' : 's'}]` : ''
-  return <pre className={result.isError ? 't-pre t-pre--out t-pre--error' : 't-pre t-pre--out'}>{text + images}</pre>
+  const imagesNote = !hasImages && result.imageCount > 0 ? `\n[${result.imageCount} image${result.imageCount === 1 ? '' : 's'}]` : ''
+  return (
+    <>
+      {hasImages ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: text.trim() ? 6 : 0 }}>
+          {result.images!.map((img, idx) => (
+            <img
+              key={idx}
+              src={img.dataUrl}
+              alt="Captured tool output"
+              style={{
+                maxWidth: '100%',
+                maxHeight: 360,
+                objectFit: 'contain',
+                borderRadius: 6,
+                border: '1px solid var(--border)',
+                alignSelf: 'flex-start'
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
+      {text.trim() || imagesNote ? (
+        <pre className={result.isError ? 't-pre t-pre--out t-pre--error' : 't-pre t-pre--out'}>{text + imagesNote}</pre>
+      ) : null}
+    </>
+  )
 }
 
 function EditDiff({ oldText, newText }: { oldText: string; newText: string }) {

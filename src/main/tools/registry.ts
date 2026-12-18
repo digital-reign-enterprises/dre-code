@@ -5,8 +5,10 @@
 
 import type { PermissionMode, PermissionSuggestion } from '@shared/types'
 import type { PermissionRuleEngine } from '../permissions/rule-engine'
+import type { BrowserBridgeService } from '../services/browser-bridge'
 import type { FileService } from '../services/files'
 import type { BackgroundProcessService } from '../services/processes'
+import { createBrowserTools } from './browser-tools'
 import { createFileTools } from './file-tools'
 import { createSearchTools } from './search-tools'
 import { createShellTool } from './shell-tool'
@@ -44,13 +46,19 @@ export type ApprovalGate = (request: ApprovalGateInput) => Promise<ApprovalGateR
 export class WorkspaceToolRegistry {
   private readonly byName = new Map<string, WorkspaceToolDefinition>()
 
-  constructor(files: FileService, private readonly rules: PermissionRuleEngine, processes?: BackgroundProcessService) {
+  constructor(
+    files: FileService,
+    private readonly rules: PermissionRuleEngine,
+    processes?: BackgroundProcessService,
+    private readonly browserBridge?: BrowserBridgeService
+  ) {
     const all = [
       ...createFileTools(files),
       ...createSearchTools(files),
       createShellTool(processes),
       ...createWorkflowTools(),
-      ...createWebTools()
+      ...createWebTools(),
+      ...(browserBridge ? createBrowserTools(browserBridge) : [])
     ]
     for (const toolDef of all) this.byName.set(toolDef.name, toolDef)
     // Convenient aliases for callers using Bash / PowerShell names
@@ -59,6 +67,10 @@ export class WorkspaceToolRegistry {
       this.byName.set('Bash', { ...shell, name: 'Bash' })
       this.byName.set('PowerShell', { ...shell, name: 'PowerShell' })
     }
+  }
+
+  isBrowserConnected(): boolean {
+    return Boolean(this.browserBridge?.isConnected())
   }
 
   /** Canonical list of tools exposed to LLM providers (without duplicate Bash/PowerShell aliases). */

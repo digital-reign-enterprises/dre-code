@@ -11,12 +11,16 @@ const svg = await readFile(join(root, 'resources', 'icon.svg'))
 const sizes = [16, 24, 32, 48, 64, 128, 256, 512]
 
 await mkdir(join(root, 'resources', 'icons'), { recursive: true })
+await mkdir(join(root, 'chrome-extension', 'icons'), { recursive: true })
 
 const pngs = new Map()
 for (const size of sizes) {
   const png = new Resvg(svg, { fitTo: { mode: 'width', value: size } }).render().asPng()
   pngs.set(size, png)
   await writeFile(join(root, 'resources', 'icons', `${size}.png`), png)
+  if (size === 16 || size === 32 || size === 48 || size === 128) {
+    await writeFile(join(root, 'chrome-extension', 'icons', `icon-${size}.png`), png)
+  }
 }
 
 await writeFile(join(root, 'resources', 'icon.png'), pngs.get(512))

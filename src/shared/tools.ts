@@ -33,6 +33,19 @@ const CATEGORY: Record<string, ToolCategory> = {
   ToolSearch: 'search',
   WebFetch: 'web',
   WebSearch: 'web',
+  BrowserListTabs: 'web',
+  BrowserReadPage: 'web',
+  BrowserScreenshot: 'web',
+  BrowserConsoleLogs: 'web',
+  BrowserWait: 'web',
+  BrowserNavigate: 'web',
+  BrowserNewTab: 'web',
+  BrowserCloseTab: 'web',
+  BrowserClick: 'web',
+  BrowserType: 'web',
+  BrowserPressKey: 'web',
+  BrowserScroll: 'web',
+  BrowserEvaluate: 'web',
   Agent: 'agent',
   Task: 'agent',
   Workflow: 'agent',
@@ -117,6 +130,32 @@ export function toolSummary(name: string, input: Record<string, unknown>, cwd?: 
       return oneLine(text(input.url))
     case 'WebSearch':
       return oneLine(text(input.query))
+    case 'BrowserListTabs':
+      return 'List open Chrome tabs'
+    case 'BrowserReadPage':
+      return oneLine(text(input.selector) || (input.tabId ? `Tab ${input.tabId}` : 'Active Chrome tab'))
+    case 'BrowserScreenshot':
+      return input.tabId ? `Capture tab ${input.tabId}` : 'Capture active Chrome tab'
+    case 'BrowserConsoleLogs':
+      return oneLine(text(input.level) ? `Console (${text(input.level)})` : 'Console & network logs')
+    case 'BrowserWait':
+      return oneLine(text(input.selector) || text(input.text) || (input.ms ? `${input.ms}ms` : 'Wait'))
+    case 'BrowserNavigate':
+      return oneLine(text(input.url) || text(input.action))
+    case 'BrowserNewTab':
+      return oneLine(text(input.url) || 'Blank tab')
+    case 'BrowserCloseTab':
+      return `Close tab ${input.tabId ?? ''}`.trim()
+    case 'BrowserClick':
+      return oneLine(text(input.ref) || text(input.selector) || text(input.text) || (input.x !== undefined ? `${input.x},${input.y}` : 'Click'))
+    case 'BrowserType':
+      return oneLine(text(input.selectOption) || text(input.text))
+    case 'BrowserPressKey':
+      return oneLine(text(input.key))
+    case 'BrowserScroll':
+      return oneLine(text(input.direction) || 'down')
+    case 'BrowserEvaluate':
+      return oneLine(text(input.expression))
     case 'Agent':
     case 'Task':
       return oneLine(text(input.description) || text(input.prompt))
@@ -155,7 +194,11 @@ export function permissionHeadline(name: string): string {
     case 'search':
       return 'Search the project'
     case 'web':
-      return name === 'WebSearch' ? 'Search the web' : 'Fetch a web page'
+      if (name === 'WebSearch') return 'Search the web'
+      if (name === 'WebFetch') return 'Fetch a web page'
+      if (name === 'BrowserEvaluate') return 'Run JavaScript in Chrome'
+      if (name === 'BrowserNavigate' || name === 'BrowserNewTab') return 'Open a page in Chrome'
+      return 'Control the Chrome browser'
     case 'agent':
       return 'Start a sub-agent'
     case 'mcp':

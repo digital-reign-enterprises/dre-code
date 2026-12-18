@@ -205,8 +205,16 @@ export class McpWorkspaceServer extends EventEmitter<{ change: [McpWorkspaceServ
         actor: actorLabel,
         signal
       })
+      const content: ({ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string })[] = [
+        { type: 'text', text: res.text }
+      ]
+      if (res.images && res.images.length > 0) {
+        for (const img of res.images) {
+          content.push({ type: 'image', data: img.dataBase64, mimeType: img.mediaType })
+        }
+      }
       return {
-        content: [{ type: 'text' as const, text: res.text }],
+        content,
         isError: Boolean(res.isError)
       }
     }
@@ -389,6 +397,106 @@ export class McpWorkspaceServer extends EventEmitter<{ change: [McpWorkspaceServ
           },
           extra.signal
         )
+    )
+
+    mcp.registerTool(
+      'browser_list_tabs',
+      {
+        description: 'List open tabs in the connected Chrome browser.',
+        inputSchema: {
+          windowId: z.number().int().optional()
+        }
+      },
+      async (args, extra) => runGated('BrowserListTabs', args, extra.signal)
+    )
+
+    mcp.registerTool(
+      'browser_navigate',
+      {
+        description: 'Navigate a Chrome tab to an http:// or https:// URL or trigger back/forward/reload.',
+        inputSchema: {
+          tabId: z.number().int().optional(),
+          url: z.string().optional(),
+          action: z.enum(['back', 'forward', 'reload']).optional(),
+          waitUntilLoad: z.boolean().optional()
+        }
+      },
+      async (args, extra) => runGated('BrowserNavigate', args, extra.signal)
+    )
+
+    mcp.registerTool(
+      'browser_read_page',
+      {
+        description: 'Read title, URL, visible text, and numbered interactive refs (e1, e2, ...) from a Chrome tab.',
+        inputSchema: {
+          tabId: z.number().int().optional(),
+          selector: z.string().optional(),
+          maxChars: z.number().int().min(200).max(50000).optional(),
+          includeHidden: z.boolean().optional()
+        }
+      },
+      async (args, extra) => runGated('BrowserReadPage', args, extra.signal)
+    )
+
+    mcp.registerTool(
+      'browser_screenshot',
+      {
+        description: 'Capture a screenshot of the active or specified Chrome tab.',
+        inputSchema: {
+          tabId: z.number().int().optional(),
+          format: z.enum(['jpeg', 'png']).optional(),
+          quality: z.number().int().min(10).max(100).optional(),
+          maxWidth: z.number().int().min(320).max(2560).optional()
+        }
+      },
+      async (args, extra) => runGated('BrowserScreenshot', args, extra.signal)
+    )
+
+    mcp.registerTool(
+      'browser_click',
+      {
+        description: 'Click an element in a Chrome tab by ref, selector, visible text, or coordinates.',
+        inputSchema: {
+          tabId: z.number().int().optional(),
+          ref: z.string().optional(),
+          selector: z.string().optional(),
+          text: z.string().optional(),
+          x: z.number().optional(),
+          y: z.number().optional(),
+          doubleClick: z.boolean().optional()
+        }
+      },
+      async (args, extra) => runGated('BrowserClick', args, extra.signal)
+    )
+
+    mcp.registerTool(
+      'browser_type',
+      {
+        description: 'Type text into an input or select an option in a Chrome tab.',
+        inputSchema: {
+          tabId: z.number().int().optional(),
+          ref: z.string().optional(),
+          selector: z.string().optional(),
+          text: z.string(),
+          clear: z.boolean().optional(),
+          pressEnter: z.boolean().optional(),
+          selectOption: z.string().optional()
+        }
+      },
+      async (args, extra) => runGated('BrowserType', args, extra.signal)
+    )
+
+    mcp.registerTool(
+      'browser_console_logs',
+      {
+        description: 'Read buffered console logs and failed network requests from a Chrome tab.',
+        inputSchema: {
+          tabId: z.number().int().optional(),
+          level: z.enum(['all', 'error', 'warn', 'log', 'network']).optional(),
+          clear: z.boolean().optional()
+        }
+      },
+      async (args, extra) => runGated('BrowserConsoleLogs', args, extra.signal)
     )
 
     return mcp

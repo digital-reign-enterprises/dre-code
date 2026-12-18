@@ -1,6 +1,8 @@
 import {
   Bot,
   Copy,
+  FolderOpen,
+  Globe,
   Info,
   KeyRound,
   Palette,
@@ -15,6 +17,7 @@ import {
   VOICE_PRESETS,
   type AccentSetting,
   type AuthSource,
+  type BrowserPairingInfo,
   type EffortLevel,
   type FontSizeSetting,
   type McpClientServerConfig,
@@ -41,6 +44,7 @@ const TABS: { id: SettingsTab; label: string; icon: ReactNode }[] = [
   { id: 'agent', label: 'Agent', icon: <Bot size={15} /> },
   { id: 'account', label: 'Providers', icon: <KeyRound size={15} /> },
   { id: 'mcp', label: 'MCP Hub', icon: <Plug size={15} /> },
+  { id: 'browser', label: 'Browser', icon: <Globe size={15} /> },
   { id: 'about', label: 'About', icon: <Info size={15} /> }
 ]
 
@@ -1064,6 +1068,179 @@ function McpTab({ settings, update }: { settings: Settings; update: (patch: Part
   )
 }
 
+// ---------------------------------------------------------------- Browser Tab
+
+function BrowserTab({ settings, update }: { settings: Settings; update: (patch: Partial<Settings>) => void }) {
+  const browser = useApp((state) => state.browser)
+  const toast = useApp((state) => state.toast)
+  const [pairing, setPairing] = useState<BrowserPairingInfo | null>(null)
+  const [revealCode, setRevealCode] = useState(false)
+  const [rotating, setRotating] = useState(false)
+
+  useEffect(() => {
+    invoke('browser.pairing')
+      .then(setPairing)
+      .catch(() => {})
+  }, [browser?.port, settings.browserBridgeEnabled, settings.browserBridgePort])
+
+  const copyPairing = async (): Promise<void> => {
+    if (!pairing?.pairingCode) return
+    try {
+      await navigator.clipboard.writeText(pairing.pairingCode)
+      toast('Copied Chrome extension pairing code.')
+    } catch {
+      toast('Could not copy pairing code.', 'error')
+    }
+  }
+
+  const rotateToken = async (): Promise<void> => {
+    if (rotating) return
+    setRotating(true)
+    try {
+      const next = await invoke('browser.rotateToken')
+      setPairing(next)
+      toast('Rotated browser pairing token. Reconnect the Chrome extension with the new pairing code.')
+    } catch (err) {
+      toast(errorText(err), 'error')
+    } finally {
+      setRotating(false)
+    }
+  }
+
+  const statusText = !settings.browserBridgeEnabled
+    ? 'Disabled. Turn on to let the DRE Code Chrome extension connect.'
+    : browser?.connected
+      ? `Connected to ${browser.browserName ?? 'Chrome'}${browser.extensionVersion ? ` v${browser.extensionVersion}` : ''}${browser.paused ? ' (Paused)' : ''} · ${browser.tabCount} tab${browser.tabCount === 1 ? '' : 's'}${browser.activeTab?.title ? ` · Active: ${browser.activeTab.title}` : ''}`
+      : browser?.running
+        ? `Listening on ws://127.0.0.1:${browser.port}/ws — waiting for the Chrome extension to connect.`
+        : (browser?.error ?? 'Starting localhost WebSocket bridge…')
+
+  return (
+    <div className="set-section">
+      <div className={browser?.connected ? 'cred' : 'cred cred--none'}>
+        <Globe size={16} />
+        <div className="grow">
+          <strong>
+            {browser?.connected
+              ? browser.paused
+                ? 'Chrome Connected (Control Paused)'
+                : 'Chrome Connected & Ready'
+              : settings.browserBridgeEnabled
+                ? 'Waiting for Chrome Extension'
+                : 'Browser Bridge Disabled'}
+          </strong>
+          <p>{statusText}</p>
+        </div>
+        {browser?.connected ? (
+          <span className={browser.paused ? 'badge badge--warn' : 'badge badge--accent'}>
+            {browser.paused ? 'Paused' : 'Live'}
+          </span>
+        ) : null}
+      </div>
+
+      <Row
+        label="Enable Chrome Browser Bridge"
+        hint="Runs a token-authenticated localhost WebSocket server so DRE Code agents can inspect and control Chrome."
+      >
+        <Switch
+          label="Enable Chrome Browser Bridge"
+          checked={settings.browserBridgeEnabled}
+          onChange={(browserBridgeEnabled) => update({ browserBridgeEnabled })}
+        />
+      </Row>
+
+      <Row
+        label="Bridge port"
+        hint="Localhost TCP port (default 47821). Restart or reconnect Chrome if you change this."
+      >
+        <TextSetting
+          label="Browser bridge port"
+          mono
+          value={String(settings.browserBridgePort)}
+          placeholder="47821"
+          validate={(val) => {
+            const n = Number(val.trim())
+            if (!Number.isInteger(n) || (n !== 0 && (n < 1024 || n > 65535))) {
+              return 'Enter 0 or a port between 1024 and 65535.'
+            }
+            return null
+          }}
+          onCommit={(val) => update({ browserBridgePort: Number(val.trim()) })}
+        />
+      </Row>
+
+      {settings.browserBridgeEnabled ? (
+        <Row
+          label="Extension Pairing Code"
+          hint="Paste this into the DRE Code Browser Bridge side panel in Chrome. Keep it private."
+          stacked
+        >
+          <div className="key-row">
+            <input
+              className="input mono grow"
+              readOnly
+              aria-label="Chrome extension pairing code"
+              type={revealCode ? 'text' : 'password'}
+              value={pairing?.pairingCode ?? ''}
+            />
+            <Button size="sm" onClick={() => setRevealCode((v) => !v)}>
+              {revealCode ? 'Hide' : 'Reveal'}
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              data-testid="browser-copy-pairing"
+              disabled={!pairing?.pairingCode}
+              onClick={() => void copyPairing()}
+            >
+              <Copy size={13} />
+              Copy Code
+            </Button>
+            <Button size="sm" disabled={rotating} onClick={() => void rotateToken()}>
+              <RefreshCw size={13} />
+              Rotate
+            </Button>
+          </div>
+        </Row>
+      ) : null}
+
+      <Row
+        label="Install Chrome Extension (Unpacked)"
+        hint="Load the bundled Manifest V3 extension directly in Chrome, Edge, Brave, or Arc."
+        stacked
+      >
+        <div className="key-row" style={{ marginBottom: 8 }}>
+          <input
+            className="input mono grow"
+            readOnly
+            aria-label="Chrome extension folder path"
+            value={pairing?.extensionDir ?? ''}
+          />
+          <Button
+            size="sm"
+            data-testid="browser-open-ext-folder"
+            onClick={() => void invoke('browser.openExtensionFolder').catch(() => {})}
+          >
+            <FolderOpen size={13} />
+            Open Extension Folder
+          </Button>
+        </div>
+        <ol className="set-copy muted" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.55 }}>
+          <li>
+            Open <code>chrome://extensions</code> in Chrome and enable <strong>Developer mode</strong>.
+          </li>
+          <li>
+            Click <strong>Load unpacked</strong> and select the <code>chrome-extension</code> folder opened above.
+          </li>
+          <li>
+            Click the <strong>DRE Code</strong> toolbar icon in Chrome, paste your Pairing Code, and click <strong>Connect</strong>.
+          </li>
+        </ol>
+      </Row>
+    </div>
+  )
+}
+
 // ---------------------------------------------------------------- About Tab
 
 function AboutTab() {
@@ -1232,6 +1409,7 @@ export function SettingsDialog() {
           {tab === 'agent' ? <AgentTab settings={settings} update={update} /> : null}
           {tab === 'account' ? <ProvidersTab settings={settings} update={update} /> : null}
           {tab === 'mcp' ? <McpTab settings={settings} update={update} /> : null}
+          {tab === 'browser' ? <BrowserTab settings={settings} update={update} /> : null}
           {tab === 'about' ? <AboutTab /> : null}
         </div>
       </div>

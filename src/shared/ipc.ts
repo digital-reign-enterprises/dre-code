@@ -7,6 +7,9 @@ import type {
   AppInfo,
   AuthState,
   BackgroundProcessInfo,
+  BrowserBridgeStatus,
+  BrowserExtensionAction,
+  BrowserPairingInfo,
   CheckpointSummary,
   CreateSessionInput,
   DirEntry,
@@ -157,6 +160,12 @@ export interface DreInvoke {
   'voice.warmup': () => { ok: boolean }
   'voice.transcribe': (pcm16Base64: string) => { text: string; engine: string }
   'voice.synthesize': (text: string, voiceId?: string) => { audioBase64: string; mimeType: string; engine: string }
+
+  // Chrome browser bridge
+  'browser.state': () => BrowserBridgeStatus
+  'browser.pairing': () => BrowserPairingInfo
+  'browser.openExtensionFolder': () => void
+  'browser.rotateToken': () => BrowserPairingInfo
 }
 
 export interface DreEvents {
@@ -172,6 +181,10 @@ export interface DreEvents {
   'app.openSession': string
   /** Actions relayed from a detached Pop-Out Live Preview window back to the main window. */
   'preview.action': PreviewPopoutAction
+  /** Live Chrome extension bridge connection/tab state changes. */
+  'browser.changed': BrowserBridgeStatus
+  /** Context pushed from the Chrome extension (page, element, screenshot, console errors). */
+  'browser.action': BrowserExtensionAction
 }
 
 /** Commands the main process can push to the renderer (menus, shortcuts). */
@@ -255,7 +268,11 @@ export const INVOKE_CHANNELS: readonly InvokeChannel[] = [
   'processes.remove',
   'voice.warmup',
   'voice.transcribe',
-  'voice.synthesize'
+  'voice.synthesize',
+  'browser.state',
+  'browser.pairing',
+  'browser.openExtensionFolder',
+  'browser.rotateToken'
 ]
 
 export const EVENT_CHANNELS: readonly EventChannel[] = [
@@ -268,7 +285,9 @@ export const EVENT_CHANNELS: readonly EventChannel[] = [
   'processes.changed',
   'app.command',
   'app.openSession',
-  'preview.action'
+  'preview.action',
+  'browser.changed',
+  'browser.action'
 ]
 
 /** Prefix that keeps DRE Code channels apart from anything else on ipcMain. */

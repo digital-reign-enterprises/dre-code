@@ -2,6 +2,7 @@ import {
   Cpu,
   Eye,
   GitBranch,
+  Globe,
   Keyboard,
   Rocket,
   RotateCcw,
@@ -424,6 +425,42 @@ const SECTIONS: readonly GuideSection[] = [
               <span className="kbd">Ctrl+,</span>
             </div>
           </div>
+        </div>
+      </>
+    )
+  },
+  {
+    id: 'chrome',
+    title: 'Chrome Browser Control',
+    subtitle: 'Control live Chrome tabs, capture screenshots, and send page context to DRE Code.',
+    icon: <Globe size={14} />,
+    keywords: 'chrome extension browser control side panel pairing click type navigate screenshot console logs pick element',
+    content: (
+      <>
+        <div className="guide__card">
+          <h4>1. Pair the Chrome Extension</h4>
+          <p>
+            Open <strong>Settings → Browser</strong> in DRE Code, click <strong>Open Extension Folder</strong>, load the{' '}
+            <code>chrome-extension</code> folder via <code>chrome://extensions</code> (Developer mode → Load unpacked),
+            then paste your Pairing Code into the Chrome extension&apos;s side panel and click <strong>Connect</strong>.
+          </p>
+        </div>
+        <div className="guide__card">
+          <h4>2. Agent Browser Automation &amp; Approvals</h4>
+          <ul>
+            <li>
+              <strong>Read &amp; Inspect</strong> — Agents can list tabs, read interactive element refs (<code>e1</code>,{' '}
+              <code>e2</code>…), capture screenshots, and read console/network errors.
+            </li>
+            <li>
+              <strong>Click, Type &amp; Navigate</strong> — Mutating actions go through <strong>PermissionDock</strong> (or
+              you can pause control anytime from the Chrome side panel).
+            </li>
+            <li>
+              <strong>Push from Chrome</strong> — Use <strong>Send Page</strong>, <strong>Snap Screenshot</strong>,{' '}
+              <strong>Pick Element</strong>, or <strong>Console Errors</strong> directly from Chrome into DRE Code&apos;s composer.
+            </li>
+          </ul>
         </div>
       </>
     )

@@ -24,6 +24,7 @@
     "test:e2e": "node tests/e2e/run.mjs",
     "test:engine": "node tests/e2e/engine-smoke.mjs",
     "icons": "node scripts/make-icons.mjs",
+    "pack:extension": "node scripts/pack-extension.mjs",
     "package": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder",
     "dist:win": "npm run build && electron-builder --win nsis",
@@ -53,6 +54,16 @@
       "node_modules/phonemizer/**",
       "scripts/mcp-stdio-bridge.mjs",
       "scripts/voice-worker.mjs"
+    ],
+    "extraResources": [
+      {
+        "from": "chrome-extension",
+        "to": "chrome-extension",
+        "filter": [
+          "**/*",
+          "!CHROMEWEBSTORE.md"
+        ]
+      }
     ],
     "npmRebuild": false,
     "win": {

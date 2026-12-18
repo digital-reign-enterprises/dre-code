@@ -20,6 +20,7 @@ import type { McpClientManager } from '../mcp/mcp-client-manager'
 import type { ProviderRegistry, ResolvedModelTarget } from '../providers/provider-registry'
 import type { GitService } from '../services/git'
 import type { WorkspaceToolRegistry } from '../tools/registry'
+import { LOCAL_BROWSER_CORE_TOOLS, isBrowserToolName } from '../tools/browser-tools'
 import type { ToolExecutionContext } from '../tools/types'
 import {
   detectWebSearchIntent,
@@ -440,13 +441,18 @@ export function createNativeBackendFactory(deps: NativeBackendDeps): BackendFact
       includeAgent: boolean,
       slimLocalTools: boolean,
       webEnabled: boolean,
+      browserConnected: boolean,
+      supportsImages: boolean,
       toolTranscriptLog: string[],
       executedTools: string[]
     ): ToolSet => {
       const set: ToolSet = {}
 
       for (const def of deps.tools.canonicalTools(includeAgent)) {
-        if (slimLocalTools && !LOCAL_CORE_TOOLS.has(def.name)) continue
+        if (isBrowserToolName(def.name) && !browserConnected) continue
+        if (slimLocalTools && !LOCAL_CORE_TOOLS.has(def.name) && !(browserConnected && LOCAL_BROWSER_CORE_TOOLS.has(def.name))) {
+          continue
+        }
         if (!webEnabled && (def.name === 'WebSearch' || def.name === 'WebFetch')) continue
         set[def.name] = dynamicTool({
           description: def.description,
@@ -551,7 +557,28 @@ export function createNativeBackendFactory(deps: NativeBackendDeps): BackendFact
               toolTranscriptLog.push(`(Completed ${def.name}: ${snippet})`)
             }
 
-            return result.text
+            return { text: result.text, images: result.images }
+          },
+          toModelOutput: ({ output }) => {
+            const out =
+              output && typeof output === 'object' && !Array.isArray(output)
+                ? (output as { text?: string; images?: { mediaType: string; dataBase64: string }[] })
+                : { text: String(output ?? '') }
+            const text = typeof out.text === 'string' ? out.text : ''
+            if (supportsImages && Array.isArray(out.images) && out.images.length > 0) {
+              return {
+                type: 'content',
+                value: [
+                  { type: 'text', text },
+                  ...out.images.map((img) => ({
+                    type: 'file' as const,
+                    mediaType: img.mediaType,
+                    data: { type: 'data' as const, data: img.dataBase64 }
+                  }))
+                ]
+              }
+            }
+            return { type: 'text', value: text }
           }
         })
       }
@@ -681,6 +708,7 @@ export function createNativeBackendFactory(deps: NativeBackendDeps): BackendFact
 
       const isLocalModel = target.profile.kind === 'ollama' || target.profile.kind === 'lmstudio'
       const liveSettings = options.getSettings?.() ?? settings
+      const browserConnected = deps.tools.isBrowserConnected()
       const tools = disableTools
         ? undefined
         : buildToolset(
@@ -689,6 +717,8 @@ export function createNativeBackendFactory(deps: NativeBackendDeps): BackendFact
             includeAgent && !isLocalModel,
             isLocalModel,
             liveSettings.webSearchEnabled,
+            browserConnected,
+            target.info.supportsImages,
             toolLogs,
             executedTools
           )
@@ -1229,6 +1259,7 @@ export function createNativeBackendFactory(deps: NativeBackendDeps): BackendFact
           isLocalModel,
           suggestedProjectDir,
           webSearchEnabled: webSearchActive,
+          browserConnected: deps.tools.isBrowserConnected(),
           repoMapMarkdown: repoMapRes.markdown,
           skillsMarkdown: buildSkillsPromptSection(skills)
         })
