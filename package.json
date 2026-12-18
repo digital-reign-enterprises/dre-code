@@ -1,7 +1,7 @@
 {
   "name": "dre-code",
   "productName": "DRE Code",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "DRE Code - an open-source, multi-provider desktop workspace and MCP hub for coding agents.",
   "type": "module",
   "main": "./out/main/index.js",
@@ -49,9 +49,19 @@
     "asarUnpack": [
       "node_modules/node-pty/**",
       "node_modules/onnxruntime-node/**",
+      "node_modules/onnxruntime-common/**",
+      "node_modules/onnxruntime-web/**",
       "node_modules/@huggingface/transformers/**",
+      "node_modules/@huggingface/jinja/**",
+      "node_modules/@huggingface/tokenizers/**",
       "node_modules/kokoro-js/**",
       "node_modules/phonemizer/**",
+      "node_modules/flatbuffers/**",
+      "node_modules/guid-typescript/**",
+      "node_modules/long/**",
+      "node_modules/platform/**",
+      "node_modules/protobufjs/**",
+      "node_modules/@protobufjs/**",
       "scripts/mcp-stdio-bridge.mjs",
       "scripts/voice-worker.mjs"
     ],

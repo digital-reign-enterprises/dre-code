@@ -103,6 +103,7 @@ interface PendingRequest {
 export class VoiceService {
   private stdioProc: ChildProcessByStdio<Writable, Readable, null> | null = null
   private threadWorker: Worker | null = null
+  private disableStdioSidecar = false
   private nextRequestId = 1
   private readonly pending = new Map<number, PendingRequest>()
   private readonly audioCache = new Map<string, VoiceSynthesisResult>()
@@ -155,7 +156,7 @@ export class VoiceService {
 
     const cacheDir = join(paths.userData(), 'models')
     const { scriptPath, appRoot } = resolveVoiceWorkerScript()
-    const nodeBin = findSystemNodeBinary()
+    const nodeBin = this.disableStdioSidecar ? null : findSystemNodeBinary()
 
     // 1. Prefer native multi-core C++ `node` sidecar (~4x faster AVX2 ONNX Runtime!)
     if (nodeBin) {
@@ -219,7 +220,7 @@ export class VoiceService {
     }
   }
 
-  private callWorker<T>(payload: Record<string, unknown>): Promise<T> {
+  private sendToWorker<T>(payload: Record<string, unknown>): Promise<T> {
     const send = this.ensureBackendStarted()
     const id = this.nextRequestId++
     return new Promise<T>((resolveReq, rejectReq) => {
@@ -229,6 +230,32 @@ export class VoiceService {
       })
       send({ ...payload, id })
     })
+  }
+
+  private async callWorker<T>(payload: Record<string, unknown>): Promise<T> {
+    try {
+      return await this.sendToWorker<T>(payload)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      const isSidecarStartupFailure =
+        !this.disableStdioSidecar &&
+        (this.stdioProc !== null ||
+          /ERR_MODULE_NOT_FOUND|Cannot find module|Voice sidecar exited/i.test(msg))
+      if (!isSidecarStartupFailure) throw err
+
+      this.disableStdioSidecar = true
+      if (this.stdioProc) {
+        const p = this.stdioProc
+        this.stdioProc = null
+        try {
+          p.stdin.end()
+          p.kill()
+        } catch {
+          // ignore
+        }
+      }
+      return this.sendToWorker<T>(payload)
+    }
   }
 
   async warmup(includeWhisper = true): Promise<{ ok: boolean }> {

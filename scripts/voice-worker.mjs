@@ -70,34 +70,38 @@ function resolveOrtWebDistDir() {
   return join(dirname(pkgPath), 'dist')
 }
 
-if (process.versions.electron) {
-  const ortWebDistDir = resolveOrtWebDistDir()
-  const ortWebEsmUrl = pathToFileURL(join(ortWebDistDir, 'ort.node.min.mjs')).href
-  const ortWebCjsPath = join(ortWebDistDir, 'ort.node.min.js')
+const isElectron = Boolean(process.versions.electron)
+const ortWebDistDir = isElectron ? resolveOrtWebDistDir() : ''
+const ortWebEsmUrl = isElectron ? pathToFileURL(join(ortWebDistDir, 'ort.node.min.mjs')).href : ''
+const ortWebCjsPath = isElectron ? join(ortWebDistDir, 'ort.node.min.js') : ''
 
-  const origLoad = Module._load
-  Module._load = function patchedLoad(request, parent, isMain) {
-    if (request === 'onnxruntime-node') {
-      return origLoad.call(this, ortWebCjsPath, parent, isMain)
-    }
-    if (request === 'sharp') {
-      return function sharpStub() {}
-    }
-    return origLoad.call(this, request, parent, isMain)
+// Always stub `sharp` (Kokoro TTS & Whisper STT only process audio; `sharp` pulls optional native/detect-libc deps).
+const origLoad = Module._load
+Module._load = function patchedLoad(request, parent, isMain) {
+  if (isElectron && request === 'onnxruntime-node') {
+    return origLoad.call(this, ortWebCjsPath, parent, isMain)
   }
-
-  const loaderSource = `
-export async function resolve(specifier, context, nextResolve) {
-  if (specifier === 'onnxruntime-node') {
-    return { shortCircuit: true, url: ${JSON.stringify(ortWebEsmUrl)} }
+  if (request === 'sharp') {
+    return function sharpStub() {}
   }
-  if (specifier === 'sharp') {
-    return { shortCircuit: true, url: 'data:text/javascript,export default function sharpStub() {}' }
-  }
-  return nextResolve(specifier, context)
+  return origLoad.call(this, request, parent, isMain)
 }
-`
+
+try {
+  const loaderSource = [
+    'export async function resolve(specifier, context, nextResolve) {',
+    `  if (${isElectron ? 'true' : 'false'} && specifier === 'onnxruntime-node') {`,
+    `    return { shortCircuit: true, url: ${JSON.stringify(ortWebEsmUrl)} }`,
+    '  }',
+    "  if (specifier === 'sharp') {",
+    "    return { shortCircuit: true, url: 'data:text/javascript,export default function sharpStub() {}' }",
+    '  }',
+    '  return nextResolve(specifier, context)',
+    '}'
+  ].join('\n')
   Module.register(`data:text/javascript,${encodeURIComponent(loaderSource)}`)
+} catch {
+  // Older Node runtimes without Module.register fall back cleanly via VoiceService.
 }
 
 let kokoroPromise = null
