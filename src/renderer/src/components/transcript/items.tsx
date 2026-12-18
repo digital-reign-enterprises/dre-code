@@ -27,7 +27,7 @@ import {
   Wrench,
   X
 } from 'lucide-react'
-import { createContext, memo, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { diffTexts } from '@shared/diff'
 import { displayPath, toolCategory, toolDisplayName, toolFilePath, toolSummary, type ToolCategory } from '@shared/tools'
 import {
@@ -549,10 +549,21 @@ function ToolCard({ item }: { item: ToolItem }) {
     (state) => !!state.views[sessionId]?.permissions.some((request) => request.toolUseId === item.id)
   )
   const [open, setOpen] = useState(() => OPEN_BY_DEFAULT.has(item.name))
+  const autoOpenedRef = useRef(false)
   useEffect(() => {
-    // The approval card shows questions and plans itself; other calls open so the details are in view.
-    if (waiting && category !== 'question' && category !== 'plan') setOpen(true)
-  }, [waiting, category])
+    if (waiting && SIDE_PANE_TOOLS.has(item.name)) {
+      // Keep chat clean and pop the pending edit/command straight into the Output side pane.
+      inspectTool(item.id)
+      return
+    }
+    if (waiting && item.name !== 'MakeDirectory' && category !== 'question' && category !== 'plan') {
+      autoOpenedRef.current = true
+      setOpen(true)
+    } else if (!waiting && autoOpenedRef.current) {
+      autoOpenedRef.current = false
+      setOpen(false)
+    }
+  }, [waiting, category, item.id, item.name, inspectTool])
 
   const summary = toolSummary(item.name, item.input, cwd)
   const hasSideOutput = SIDE_PANE_TOOLS.has(item.name) || !!item.result

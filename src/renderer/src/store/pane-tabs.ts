@@ -143,3 +143,41 @@ export function updatePreviewTabState(
     activeTabId: tabId
   }
 }
+
+const PRODUCED_FILE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit'])
+
+export function extractProducedFileToolId(content: readonly unknown[]): string | null {
+  let latest: string | null = null
+  for (const block of content) {
+    if (!block || typeof block !== 'object') continue
+    const obj = block as { type?: unknown; name?: unknown; id?: unknown }
+    if (
+      obj.type === 'tool_use' &&
+      PRODUCED_FILE_TOOLS.has(String(obj.name ?? '')) &&
+      typeof obj.id === 'string' &&
+      obj.id.length > 0
+    ) {
+      latest = obj.id
+    }
+  }
+  return latest
+}
+
+export function autoPopProducedFilePane(
+  openPanes: readonly RightPaneId[],
+  currentPane: RightPaneId | null,
+  toolId: string
+): { openRightPanes: RightPaneId[]; rightPane: RightPaneId | null; inspectedToolId: string } {
+  const nextOpen = openPanes.includes('output') ? [...openPanes] : [...openPanes, 'output' as RightPaneId]
+  if (currentPane === 'preview') {
+    return {
+      openRightPanes: nextOpen,
+      rightPane: 'preview',
+      inspectedToolId: toolId
+    }
+  }
+  return {
+    ...openRightPaneState(nextOpen, 'output'),
+    inspectedToolId: toolId
+  }
+}

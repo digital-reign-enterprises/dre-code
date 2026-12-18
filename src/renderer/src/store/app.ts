@@ -31,8 +31,10 @@ import {
 import { applyEntry, applyPartial, buildTranscript, createTranscript, type TranscriptState } from '@shared/transcript'
 import { errorText, invoke, listen } from '../lib/api'
 import {
+  autoPopProducedFilePane,
   closePreviewTabState,
   closeRightPaneState,
+  extractProducedFileToolId,
   openPreviewTabState,
   openRightPaneState,
   updatePreviewTabState,
@@ -280,24 +282,29 @@ export const useApp = create<AppState>()((set, get) => {
         const next = reduceView(view, event)
         if (next !== view) {
           views = { ...views, [event.sessionId]: next }
-          // Auto-open the Files pane when files are written in the active session and no pane is open yet.
+          // Auto-pop produced/edited files straight into the Output side pane (keeping active Live Preview undisturbed).
           if (
             event.sessionId === activeId &&
-            ui.rightPane === null &&
             event.type === 'log' &&
             (event.entry.kind === 'agent' || event.entry.kind === 'sdk') &&
             event.entry.message.type === 'assistant'
           ) {
-            const wroteFile = event.entry.message.message.content.some(
-              (b) =>
-                b &&
-                typeof b === 'object' &&
-                (b as { type?: unknown }).type === 'tool_use' &&
-                ['Write', 'Edit', 'MultiEdit', 'MakeDirectory'].includes(String((b as { name?: unknown }).name ?? ''))
-            )
-            if (wroteFile) {
-              ui = { ...ui, ...openRightPaneState(ui.openRightPanes, 'files') }
+            const producedToolId = extractProducedFileToolId(event.entry.message.message.content)
+            if (producedToolId) {
+              ui = { ...ui, ...autoPopProducedFilePane(ui.openRightPanes, ui.rightPane, producedToolId) }
               saveUi(ui)
+            } else if (ui.rightPane === null) {
+              const madeDir = event.entry.message.message.content.some(
+                (b) =>
+                  b &&
+                  typeof b === 'object' &&
+                  (b as { type?: unknown }).type === 'tool_use' &&
+                  String((b as { name?: unknown }).name ?? '') === 'MakeDirectory'
+              )
+              if (madeDir) {
+                ui = { ...ui, ...openRightPaneState(ui.openRightPanes, 'files') }
+                saveUi(ui)
+              }
             }
           }
         }

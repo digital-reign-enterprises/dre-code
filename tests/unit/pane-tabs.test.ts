@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  autoPopProducedFilePane,
   closePreviewTabState,
   closeRightPaneState,
+  extractProducedFileToolId,
   normalizePreviewTarget,
   openPreviewTabState,
   openRightPaneState,
@@ -91,5 +93,44 @@ describe('preview tab state', () => {
     const merged = updatePreviewTabState(updated, idB, 'a.html', makeId)
     expect(merged.tabs.map((t) => t.target)).toEqual(['a.html'])
     expect(merged.activeTabId).toBe(idA)
+  })
+})
+
+describe('auto-pop produced file helpers', () => {
+  it('extracts the latest Write/Edit/MultiEdit tool_use id and ignores Read/MakeDirectory', () => {
+    expect(
+      extractProducedFileToolId([
+        { type: 'tool_use', name: 'Read', id: 't-read' },
+        { type: 'tool_use', name: 'MakeDirectory', id: 't-mkdir' }
+      ])
+    ).toBeNull()
+
+    expect(
+      extractProducedFileToolId([
+        { type: 'tool_use', name: 'Write', id: 't-1' },
+        { type: 'tool_use', name: 'Read', id: 't-2' },
+        { type: 'tool_use', name: 'Edit', id: 't-3' }
+      ])
+    ).toBe('t-3')
+  })
+
+  it('pops Output pane from closed or non-preview panes, while preserving active Live Preview', () => {
+    expect(autoPopProducedFilePane([], null, 't-1')).toEqual({
+      openRightPanes: ['output'],
+      rightPane: 'output',
+      inspectedToolId: 't-1'
+    })
+
+    expect(autoPopProducedFilePane(['terminal'], 'terminal', 't-2')).toEqual({
+      openRightPanes: ['terminal', 'output'],
+      rightPane: 'output',
+      inspectedToolId: 't-2'
+    })
+
+    expect(autoPopProducedFilePane(['preview'], 'preview', 't-3')).toEqual({
+      openRightPanes: ['preview', 'output'],
+      rightPane: 'preview',
+      inspectedToolId: 't-3'
+    })
   })
 })

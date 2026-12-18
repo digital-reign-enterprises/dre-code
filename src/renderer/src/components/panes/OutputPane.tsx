@@ -86,7 +86,7 @@ export function OutputPane({ sessionId }: { sessionId: string }) {
   const recentTools = useMemo(() => {
     const primary = allTools.filter((t) => INSPECTABLE_PRIORITY.has(t.name))
     const list = primary.length > 0 ? primary : allTools
-    return list.slice(-14).reverse()
+    return list.slice(-24).reverse()
   }, [allTools])
 
   const activeTool = useMemo(() => {

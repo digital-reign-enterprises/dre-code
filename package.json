@@ -1,7 +1,7 @@
 {
   "name": "dre-code",
   "productName": "DRE Code",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "DRE Code - an open-source, multi-provider desktop workspace and MCP hub for coding agents.",
   "type": "module",
   "main": "./out/main/index.js",
