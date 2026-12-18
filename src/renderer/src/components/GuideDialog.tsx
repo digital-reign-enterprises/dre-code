@@ -391,6 +391,11 @@ const SECTIONS: readonly GuideSection[] = [
               portable JSON bundle of your Prompt Library templates, global skills, providers, and MCP configs (zero API keys/secrets)
               to move between PCs, or check for new DRE Code releases.
             </li>
+            <li>
+              <strong>Diagnostics &amp; Bug Reporting</strong> — Errors are logged locally with automatic API-key &amp; path
+              redaction. In <strong>Settings → About</strong> (or <code>Ctrl+K</code>), open your logs folder, export/copy a
+              redacted diagnostic report, or open a pre-filled GitHub bug report.
+            </li>
           </ul>
         </div>
         <div className="guide__card">

@@ -1,6 +1,8 @@
 import {
   Bot,
+  Bug,
   Copy,
+  FileText,
   FolderOpen,
   Globe,
   Info,
@@ -1368,6 +1370,53 @@ function AboutTab() {
   const [checkingUpdate, setCheckingUpdate] = useState(false)
   const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null)
   const [syncBusy, setSyncBusy] = useState(false)
+  const [diagBusy, setDiagBusy] = useState(false)
+
+  const openLogsFolder = (): void => {
+    void invoke('diagnostics.openLogsFolder').catch((err) => toast(errorText(err), 'error'))
+  }
+
+  const exportDiagnostics = async (): Promise<void> => {
+    if (diagBusy) return
+    setDiagBusy(true)
+    try {
+      const res = await invoke('diagnostics.exportReport')
+      if (!res.canceled) {
+        toast(`Saved diagnostic report (${res.lineCount ?? 0} lines).`)
+      }
+    } catch (err) {
+      toast(errorText(err), 'error')
+    } finally {
+      setDiagBusy(false)
+    }
+  }
+
+  const copyDiagnostics = async (): Promise<void> => {
+    if (diagBusy) return
+    setDiagBusy(true)
+    try {
+      const summary = await invoke('diagnostics.summary')
+      await navigator.clipboard.writeText(summary.reportText)
+      toast('Copied redacted diagnostics to clipboard.')
+    } catch (err) {
+      toast(errorText(err), 'error')
+    } finally {
+      setDiagBusy(false)
+    }
+  }
+
+  const reportBugOnGithub = async (): Promise<void> => {
+    if (diagBusy) return
+    setDiagBusy(true)
+    try {
+      const summary = await invoke('diagnostics.summary')
+      await invoke('app.openExternal', summary.githubIssueUrl)
+    } catch (err) {
+      toast(errorText(err), 'error')
+    } finally {
+      setDiagBusy(false)
+    }
+  }
 
   const checkUpdates = async (): Promise<void> => {
     if (checkingUpdate) return
@@ -1467,6 +1516,31 @@ function AboutTab() {
           </Button>
           <Button size="sm" data-testid="sync-import-btn" disabled={syncBusy} onClick={() => void importProfile()}>
             Import Profile…
+          </Button>
+        </div>
+      </Row>
+
+      <Row
+        label="Diagnostics & bug reporting"
+        hint="Local redacted logs only (zero telemetry; API keys and home paths are stripped automatically)."
+        stacked
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+          <Button size="sm" data-testid="diag-open-logs-btn" onClick={openLogsFolder}>
+            <FolderOpen size={13} />
+            Open Logs
+          </Button>
+          <Button size="sm" data-testid="diag-export-btn" disabled={diagBusy} onClick={() => void exportDiagnostics()}>
+            <FileText size={13} />
+            Export Report…
+          </Button>
+          <Button size="sm" data-testid="diag-copy-btn" disabled={diagBusy} onClick={() => void copyDiagnostics()}>
+            <Copy size={13} />
+            Copy Diagnostics
+          </Button>
+          <Button size="sm" data-testid="diag-report-bug-btn" disabled={diagBusy} onClick={() => void reportBugOnGithub()}>
+            <Bug size={13} />
+            Report Bug
           </Button>
         </div>
       </Row>

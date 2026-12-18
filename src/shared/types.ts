@@ -1191,3 +1191,29 @@ export type BrowserExtensionAction =
       label: string
       prompt: string
     }
+
+// ---------------------------------------------------------------- Diagnostics & logging
+
+export type DiagnosticLogLevel = 'info' | 'warn' | 'error'
+
+export interface RendererErrorReport {
+  level?: DiagnosticLogLevel
+  source: string
+  message: string
+  stack?: string
+  componentStack?: string
+}
+
+export interface DiagnosticExportResult {
+  canceled: boolean
+  path?: string
+  lineCount?: number
+}
+
+export interface DiagnosticsSummary {
+  logDir: string
+  logFile: string
+  recentErrorCount: number
+  reportText: string
+  githubIssueUrl: string
+}

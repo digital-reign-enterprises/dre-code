@@ -15,6 +15,7 @@ import { FileService } from './services/files'
 import { GitService } from './services/git'
 import { PreviewServer } from './services/preview-server'
 import { PreviewWindowManager } from './services/preview-windows'
+import { DiagnosticLogger } from './services/logger'
 import { BackgroundProcessService } from './services/processes'
 import { BrowserBridgeService } from './services/browser-bridge'
 import { TerminalService } from './services/terminals'
@@ -28,6 +29,27 @@ const mock = process.env.DRE_CODE_MOCK === '1'
 
 // Tests point the app at a throwaway data folder before the single-instance lock.
 if (process.env.DRE_CODE_USER_DATA) app.setPath('userData', process.env.DRE_CODE_USER_DATA)
+
+const logger = new DiagnosticLogger({ logDir: paths.logsDir() })
+
+process.on('uncaughtException', (error) => {
+  logger.error('main:uncaughtException', error.message || 'Uncaught exception', error)
+})
+
+process.on('unhandledRejection', (reason) => {
+  const msg = reason instanceof Error ? reason.message : String(reason)
+  logger.error('main:unhandledRejection', msg || 'Unhandled promise rejection', reason)
+})
+
+app.on('render-process-gone', (_event, _webContents, details) => {
+  logger.error('electron:render-process-gone', `reason=${details.reason} exitCode=${details.exitCode}`)
+})
+
+app.on('child-process-gone', (_event, details) => {
+  if (details.reason !== 'clean-exit') {
+    logger.warn('electron:child-process-gone', `type=${details.type} reason=${details.reason} exitCode=${details.exitCode}`)
+  }
+})
 
 let mainWindow: BrowserWindow | null = null
 let tray: SystemTrayHandle | null = null
@@ -64,6 +86,7 @@ async function main(): Promise<void> {
 
   await app.whenReady()
   Menu.setApplicationMenu(null)
+  logger.info('app', `DRE Code v${app.getVersion()} starting on ${process.platform}/${process.arch} (mock=${mock})`)
 
   const settings = new SettingsStore()
   await settings.load()
@@ -274,6 +297,7 @@ async function main(): Promise<void> {
     processes,
     voice,
     browserBridge,
+    logger,
     mock,
     onActiveSessionObserved: (sessionId) => {
       lastActiveSessionId = sessionId
@@ -343,7 +367,8 @@ async function main(): Promise<void> {
       sessions.dispose(),
       mcpWorkspace.stop(),
       browserBridge.stop(),
-      mcpClients.dispose()
+      mcpClients.dispose(),
+      logger.flush()
     ]).finally(() => {
       cleanedUp = true
       app.quit()
@@ -351,7 +376,9 @@ async function main(): Promise<void> {
   })
 }
 
-void main().catch((error) => {
+void main().catch(async (error) => {
   console.error('[dre-code] failed to start', error)
+  logger.error('app:startup', error instanceof Error ? error.message : String(error), error)
+  await logger.flush()
   app.exit(1)
 })

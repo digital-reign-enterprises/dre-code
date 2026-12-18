@@ -3,8 +3,8 @@
 // expected shape. Paths are never taken from the renderer as-is; file, git and
 // terminal calls name a session and the folder is looked up here.
 
-import { readFile, stat, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { arch, homedir, release } from 'node:os'
 import { basename, extname } from 'node:path'
 import { generateText } from 'ai'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
@@ -13,6 +13,8 @@ import {
   DEFAULT_BROWSER_POLICY,
   type AppInfo,
   CreateSessionInput,
+  DiagnosticLogLevel,
+  DiagnosticsSummary,
   GitDiffScope,
   ImageMediaType,
   McpHubState,
@@ -34,6 +36,7 @@ import type { FileService } from './services/files'
 import type { GitService } from './services/git'
 import type { PreviewServer } from './services/preview-server'
 import type { PreviewWindowManager } from './services/preview-windows'
+import { buildGithubBugReportUrl, formatDiagnosticReport, type DiagnosticLogger } from './services/logger'
 import {
   buildPortableProfileBundle,
   checkForUpdates,
@@ -66,6 +69,7 @@ export interface IpcDeps {
   processes: BackgroundProcessService
   voice: VoiceService
   browserBridge?: BrowserBridgeService
+  logger: DiagnosticLogger
   mock: boolean
   onActiveSessionObserved?: (sessionId: string) => void
 }
@@ -149,6 +153,48 @@ export function registerIpc(deps: IpcDeps): void {
     workspaceServer: mcpWorkspace.status(),
     clientServers: mcpClients.statuses()
   })
+
+  const buildDiagnosticsSummary = async (): Promise<DiagnosticsSummary> => {
+    const { logDir, logFile } = deps.logger.getPaths()
+    const recentLines = await deps.logger.readRecentLines(80)
+    const recentErrors = deps.logger.recentErrorLines(10)
+    const auth = settings.authState()
+    const mcp = hubState()
+    const reportText = formatDiagnosticReport({
+      appVersion: app.getVersion(),
+      engineVersion: `DRE Native Engine ${app.getVersion()} (Vercel AI SDK + MCP)`,
+      electronVersion: process.versions.electron,
+      chromeVersion: process.versions.chrome,
+      nodeVersion: process.versions.node,
+      platform: process.platform,
+      release: release(),
+      arch: arch(),
+      providers: auth.providers.map((p) => ({
+        kind: p.kind,
+        enabled: p.ready,
+        source: p.source
+      })),
+      mcpServerRunning: mcp.workspaceServer.running,
+      mcpClientCount: mcp.clientServers.length,
+      browserBridgeConnected: browserBridge?.status().connected ?? false,
+      recentLines
+    })
+    const githubIssueUrl = buildGithubBugReportUrl({
+      appVersion: app.getVersion(),
+      platform: process.platform,
+      arch: arch(),
+      electronVersion: process.versions.electron,
+      nodeVersion: process.versions.node,
+      recentErrors
+    })
+    return {
+      logDir,
+      logFile,
+      recentErrorCount: recentErrors.length,
+      reportText,
+      githubIssueUrl
+    }
+  }
 
   const handlers: Handlers = {
     'app.info': (): AppInfo => ({
@@ -689,6 +735,42 @@ export function registerIpc(deps: IpcDeps): void {
           extensionDir: ''
         }
       )
+    },
+
+    'diagnostics.logRendererError': (report) => {
+      const raw = obj(report)
+      const level: DiagnosticLogLevel =
+        raw.level === 'info' || raw.level === 'warn' || raw.level === 'error' ? raw.level : 'error'
+      const source = typeof raw.source === 'string' && raw.source.trim() ? raw.source.trim().slice(0, 64) : 'renderer'
+      const message = typeof raw.message === 'string' ? raw.message.slice(0, 1500) : 'Unknown renderer error'
+      const stack = typeof raw.stack === 'string' ? raw.stack.slice(0, 2500) : undefined
+      const componentStack = typeof raw.componentStack === 'string' ? raw.componentStack.slice(0, 1500) : undefined
+      const detail = [stack, componentStack].filter(Boolean).join('\nComponent stack:\n') || undefined
+      deps.logger.log(level, `renderer:${source}`, message, detail)
+    },
+    'diagnostics.summary': () => buildDiagnosticsSummary(),
+    'diagnostics.exportReport': async () => {
+      const summary = await buildDiagnosticsSummary()
+      const win = activeSenderWindow ?? deps.window()
+      const dateTag = new Date().toISOString().slice(0, 10)
+      const opts = {
+        title: 'Export DRE Code Diagnostic Report',
+        defaultPath: `dre-code-diagnostics-${dateTag}.txt`,
+        filters: [{ name: 'Text Files', extensions: ['txt', 'log'] }]
+      }
+      const res = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
+      if (res.canceled || !res.filePath) return { canceled: true }
+      await writeFile(res.filePath, summary.reportText, 'utf8')
+      return {
+        canceled: false,
+        path: res.filePath,
+        lineCount: summary.reportText.split(/\r?\n/).length
+      }
+    },
+    'diagnostics.openLogsFolder': async () => {
+      const { logDir } = deps.logger.getPaths()
+      await mkdir(logDir, { recursive: true })
+      await shell.openPath(logDir)
     }
   }
 
@@ -700,7 +782,10 @@ export function registerIpc(deps: IpcDeps): void {
       }
       activeSenderWindow = BrowserWindow.fromWebContents(event.sender) ?? deps.window()
       try {
-        return handler(...args)
+        return await handler(...args)
+      } catch (err) {
+        deps.logger.error(`ipc:${channel}`, err instanceof Error ? err.message : String(err), err)
+        throw err
       } finally {
         activeSenderWindow = null
       }

@@ -1,10 +1,12 @@
 import {
   BookMarked,
   BookOpen,
+  Bug,
   Cpu,
   Eye,
   FileCode,
   FileDiff,
+  FileText,
   FolderTree,
   GitFork,
   Globe,
@@ -105,6 +107,8 @@ function categoryIcon(category: PaletteCategory, id: string): ReactNode {
       if (id === 'act-settings') return <Settings size={14} />
       if (id === 'act-prompts') return <BookMarked size={14} />
       if (id === 'act-guide') return <HelpCircle size={14} />
+      if (id === 'act-export-diag') return <FileText size={14} />
+      if (id === 'act-report-bug') return <Bug size={14} />
       if (id === 'act-close-panes') return <X size={14} />
       return <Sparkles size={14} />
   }
@@ -280,6 +284,32 @@ export function CommandPalette() {
       hint: 'Portable JSON backup of templates, skills, providers & settings',
       keywords: 'sync export import profile backup',
       run: () => openSettings('about')
+    })
+    out.push({
+      id: 'act-export-diag',
+      category: 'Actions',
+      label: 'Export Diagnostic Report',
+      hint: 'Save a local redacted log & environment snapshot for bug reports',
+      keywords: 'diagnostics logs export debug crash report',
+      run: () => {
+        void invoke('diagnostics.exportReport')
+          .then((res) => {
+            if (!res.canceled) toast(`Saved diagnostic report (${res.lineCount ?? 0} lines).`)
+          })
+          .catch((err) => toast(errorText(err), 'error'))
+      }
+    })
+    out.push({
+      id: 'act-report-bug',
+      category: 'Actions',
+      label: 'Report a Bug on GitHub',
+      hint: 'Opens a pre-filled GitHub issue with redacted environment & error details',
+      keywords: 'bug report github issue crash error logs',
+      run: () => {
+        void invoke('diagnostics.summary')
+          .then((summary) => invoke('app.openExternal', summary.githubIssueUrl))
+          .catch((err) => toast(errorText(err), 'error'))
+      }
     })
     out.push({
       id: 'act-prompts',

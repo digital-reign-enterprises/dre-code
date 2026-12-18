@@ -12,6 +12,8 @@ import type {
   BrowserPairingInfo,
   CheckpointSummary,
   CreateSessionInput,
+  DiagnosticExportResult,
+  DiagnosticsSummary,
   DirEntry,
   EffortLevel,
   FileContent,
@@ -39,6 +41,7 @@ import type {
   PreviewPopoutResult,
   ProfileExportResult,
   ProfileImportResult,
+  RendererErrorReport,
   RewindMode,
   RewindResult,
   SessionCapabilities,
@@ -166,6 +169,12 @@ export interface DreInvoke {
   'browser.pairing': () => BrowserPairingInfo
   'browser.openExtensionFolder': () => void
   'browser.rotateToken': () => BrowserPairingInfo
+
+  // Diagnostics & local error logging
+  'diagnostics.logRendererError': (report: RendererErrorReport) => void
+  'diagnostics.summary': () => DiagnosticsSummary
+  'diagnostics.exportReport': () => DiagnosticExportResult
+  'diagnostics.openLogsFolder': () => void
 }
 
 export interface DreEvents {
@@ -272,7 +281,11 @@ export const INVOKE_CHANNELS: readonly InvokeChannel[] = [
   'browser.state',
   'browser.pairing',
   'browser.openExtensionFolder',
-  'browser.rotateToken'
+  'browser.rotateToken',
+  'diagnostics.logRendererError',
+  'diagnostics.summary',
+  'diagnostics.exportReport',
+  'diagnostics.openLogsFolder'
 ]
 
 export const EVENT_CHANNELS: readonly EventChannel[] = [
