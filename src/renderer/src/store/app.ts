@@ -15,6 +15,7 @@ import {
   type EffortLevel,
   type ImageAttachment,
   type McpHubState,
+  type MobileBridgeStatus,
   type ModelInfo,
   type PermissionDecision,
   type PermissionMode,
@@ -44,7 +45,7 @@ import {
 } from './pane-tabs'
 
 export type { PreviewTab, RightPaneId, SessionPreviewState }
-export type SettingsTab = 'general' | 'agent' | 'account' | 'mcp' | 'browser' | 'about'
+export type SettingsTab = 'general' | 'agent' | 'account' | 'mcp' | 'browser' | 'mobile' | 'about'
 
 export interface SessionView {
   loaded: boolean
@@ -98,6 +99,7 @@ export interface AppState {
   models: ModelInfo[]
   mcp: McpHubState | null
   browser: BrowserBridgeStatus | null
+  mobile: MobileBridgeStatus | null
   processes: BackgroundProcessInfo[]
   sessions: Record<string, SessionMeta>
   views: Record<string, SessionView>
@@ -351,6 +353,7 @@ export const useApp = create<AppState>()((set, get) => {
     models: [],
     mcp: null,
     browser: null,
+    mobile: null,
     processes: [],
     sessions: {},
     views: {},
@@ -375,6 +378,7 @@ export const useApp = create<AppState>()((set, get) => {
       })
       listen('mcp.changed', (mcp) => set({ mcp }))
       listen('browser.changed', (browser) => set({ browser }))
+      listen('mobile.changed', (mobile) => set({ mobile }))
       listen('browser.action', (action) => {
         const state = get()
         const targetId =
@@ -448,7 +452,7 @@ export const useApp = create<AppState>()((set, get) => {
         else if (command === 'toggle-sidebar') get().setUi({ sidebarCollapsed: !get().ui.sidebarCollapsed })
         else if (command === 'focus-composer') get().setUi({ focusComposerTick: get().ui.focusComposerTick + 1 })
       })
-      const [info, settings, auth, list, models, mcp, browser, processes] = await Promise.all([
+      const [info, settings, auth, list, models, mcp, browser, mobile, processes] = await Promise.all([
         invoke('app.info'),
         invoke('settings.get'),
         invoke('auth.state'),
@@ -456,11 +460,12 @@ export const useApp = create<AppState>()((set, get) => {
         invoke('providers.models').catch(() => [] as ModelInfo[]),
         invoke('mcp.state').catch(() => null),
         invoke('browser.state').catch(() => null),
+        invoke('mobile.state').catch(() => null),
         invoke('processes.list').catch(() => [] as BackgroundProcessInfo[])
       ])
       const sessions: Record<string, SessionMeta> = {}
       for (const session of list) sessions[session.id] = session
-      set({ ready: true, info, settings, auth, models, mcp, browser, processes, sessions })
+      set({ ready: true, info, settings, auth, models, mcp, browser, mobile, processes, sessions })
       const first = list.find((session) => !session.archived)
       if (first) await get().selectSession(first.id)
     },

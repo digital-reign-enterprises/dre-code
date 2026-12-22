@@ -51,6 +51,7 @@ interface SecretVault {
   apiKeys: Record<string, string>
   mcpToken?: string
   browserToken?: string
+  mobileToken?: string
 }
 
 function sanitizeProviders(raw: unknown, fallback: ProviderProfile[]): ProviderProfile[] {
@@ -245,6 +246,11 @@ export function sanitizeSettings(input: unknown, base: Settings): Settings {
     'browserBridgePort',
     (value) => typeof value === 'number' && Number.isInteger(value) && (value === 0 || (value >= 1024 && value <= 65535))
   )
+  pick('mobileBridgeEnabled', bool)
+  pick(
+    'mobileBridgePort',
+    (value) => typeof value === 'number' && Number.isInteger(value) && (value === 0 || (value >= 1024 && value <= 65535))
+  )
   pick('voiceId', oneOf(VOICE_PRESETS.map((v) => v.id)))
   pick(
     'contextWindowOverride',
@@ -293,6 +299,7 @@ export class SettingsStore extends EventEmitter<{ change: [Settings]; auth: [Aut
   private apiKeys: Record<string, string> = {}
   private mcpToken: string = randomBytes(24).toString('hex')
   private browserToken: string = randomBytes(24).toString('hex')
+  private mobileToken: string = randomBytes(24).toString('hex')
   private localReachableIds = new Set<string>()
 
   async load(): Promise<void> {
@@ -307,6 +314,11 @@ export class SettingsStore extends EventEmitter<{ change: [Settings]; auth: [Aut
     }
     if (vault.browserToken) {
       this.browserToken = vault.browserToken
+    } else {
+      dirtyVault = true
+    }
+    if (vault.mobileToken) {
+      this.mobileToken = vault.mobileToken
     } else {
       dirtyVault = true
     }
@@ -331,6 +343,16 @@ export class SettingsStore extends EventEmitter<{ change: [Settings]; auth: [Aut
     this.browserToken = randomBytes(24).toString('hex')
     await this.writeVault().catch(() => {})
     return this.browserToken
+  }
+
+  mobileBridgeToken(): string {
+    return this.mobileToken
+  }
+
+  async rotateMobileToken(): Promise<string> {
+    this.mobileToken = randomBytes(24).toString('hex')
+    await this.writeVault().catch(() => {})
+    return this.mobileToken
   }
 
   /** Called by ProviderRegistry when local Ollama / LM Studio probes succeed or fail. */
@@ -522,7 +544,8 @@ export class SettingsStore extends EventEmitter<{ change: [Settings]; auth: [Aut
       version: 2,
       apiKeys: this.apiKeys,
       mcpToken: this.mcpToken,
-      browserToken: this.browserToken
+      browserToken: this.browserToken,
+      mobileToken: this.mobileToken
     }
     await writeFile(paths.secrets(), safeStorage.encryptString(JSON.stringify(payload)))
   }
@@ -543,7 +566,8 @@ export class SettingsStore extends EventEmitter<{ change: [Settings]; auth: [Aut
             version: 2,
             apiKeys: clean,
             mcpToken: typeof parsed.mcpToken === 'string' && parsed.mcpToken.length >= 16 ? parsed.mcpToken : undefined,
-            browserToken: typeof parsed.browserToken === 'string' && parsed.browserToken.length >= 16 ? parsed.browserToken : undefined
+            browserToken: typeof parsed.browserToken === 'string' && parsed.browserToken.length >= 16 ? parsed.browserToken : undefined,
+            mobileToken: typeof parsed.mobileToken === 'string' && parsed.mobileToken.length >= 16 ? parsed.mobileToken : undefined
           }
         }
       } catch {

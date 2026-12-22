@@ -46,6 +46,7 @@ import {
 } from './services/sync-updates'
 import type { BackgroundProcessService } from './services/processes'
 import type { BrowserBridgeService } from './services/browser-bridge'
+import type { MobileBridgeService } from './services/mobile-bridge'
 import type { TerminalService } from './services/terminals'
 import type { VoiceService } from './services/voice'
 import type { SettingsStore } from './settings'
@@ -69,6 +70,7 @@ export interface IpcDeps {
   processes: BackgroundProcessService
   voice: VoiceService
   browserBridge?: BrowserBridgeService
+  mobileBridge?: MobileBridgeService | null
   logger: DiagnosticLogger
   mock: boolean
   onActiveSessionObserved?: (sessionId: string) => void
@@ -145,7 +147,8 @@ export function registerIpc(deps: IpcDeps): void {
     previewWindows,
     processes,
     voice,
-    browserBridge
+    browserBridge,
+    mobileBridge
   } = deps
   let activeSenderWindow: BrowserWindow | null = null
 
@@ -771,6 +774,30 @@ export function registerIpc(deps: IpcDeps): void {
       const { logDir } = deps.logger.getPaths()
       await mkdir(logDir, { recursive: true })
       await shell.openPath(logDir)
+    },
+
+    'mobile.state': () =>
+      mobileBridge?.status() ?? {
+        enabled: false,
+        running: false,
+        port: null,
+        shortFingerprint: null,
+        connectedCount: 0,
+        endpoints: [],
+        devices: [],
+        error: null
+      },
+    'mobile.pairing': async (preferredHost) => {
+      if (!mobileBridge) throw new Error('Mobile bridge is not initialized.')
+      return mobileBridge.pairingInfo(preferredHost === undefined ? undefined : str(preferredHost, 255))
+    },
+    'mobile.rotateToken': async () => {
+      if (!mobileBridge) throw new Error('Mobile bridge is not initialized.')
+      return mobileBridge.rotateToken()
+    },
+    'mobile.revokeDevice': async (deviceId) => {
+      if (!mobileBridge) throw new Error('Mobile bridge is not initialized.')
+      return mobileBridge.revokeDevice(str(deviceId, 64))
     }
   }
 

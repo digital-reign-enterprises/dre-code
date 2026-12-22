@@ -178,6 +178,7 @@ export function TitleBar() {
   const accent = useApp((state) => state.settings.accent)
   const processes = useApp((state) => state.processes)
   const browser = useApp((state) => state.browser)
+  const mobile = useApp((state) => state.mobile)
   const setUi = useApp((state) => state.setUi)
   const openRightPane = useApp((state) => state.openRightPane)
   const openSettings = useApp((state) => state.openSettings)
@@ -341,6 +342,18 @@ export function TitleBar() {
               >
                 <span className={browser.paused ? 'dot dot--waiting' : 'dot dot--running'} aria-hidden="true" />
                 <span>{browser.paused ? 'Chrome (Paused)' : 'Chrome'}</span>
+              </button>
+            ) : null}
+            {mobile && mobile.connectedCount > 0 ? (
+              <button
+                type="button"
+                className="badge badge--accent titlebar__servers no-drag"
+                data-testid="titlebar-mobile-status"
+                title={`${mobile.connectedCount} mobile device${mobile.connectedCount === 1 ? '' : 's'} connected over pinned TLS`}
+                onClick={() => openSettings('mobile')}
+              >
+                <span className="dot dot--running" aria-hidden="true" />
+                <span>Mobile ({mobile.connectedCount})</span>
               </button>
             ) : null}
           </div>

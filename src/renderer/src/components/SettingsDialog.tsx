@@ -11,6 +11,7 @@ import {
   Plug,
   Plus,
   RefreshCw,
+  Smartphone,
   Trash,
   TriangleExclamationPoint
 } from 'lucide-react'
@@ -25,6 +26,7 @@ import {
   type FontSizeSetting,
   type McpClientServerConfig,
   type McpConfigSnippet,
+  type MobilePairingInfo,
   type PermissionMode,
   type PermissionRule,
   type ProviderProfile,
@@ -48,6 +50,7 @@ const TABS: { id: SettingsTab; label: string; icon: ReactNode }[] = [
   { id: 'account', label: 'Providers', icon: <KeyRound size={15} /> },
   { id: 'mcp', label: 'MCP Hub', icon: <Plug size={15} /> },
   { id: 'browser', label: 'Browser', icon: <Globe size={15} /> },
+  { id: 'mobile', label: 'Mobile', icon: <Smartphone size={15} /> },
   { id: 'about', label: 'About', icon: <Info size={15} /> }
 ]
 
@@ -1362,6 +1365,232 @@ function BrowserTab({ settings, update }: { settings: Settings; update: (patch: 
   )
 }
 
+// ---------------------------------------------------------------- Mobile Tab
+
+function MobileTab({ settings, update }: { settings: Settings; update: (patch: Partial<Settings>) => void }) {
+  const mobile = useApp((state) => state.mobile)
+  const toast = useApp((state) => state.toast)
+  const [pairing, setPairing] = useState<MobilePairingInfo | null>(null)
+  const [selectedHost, setSelectedHost] = useState<string>('')
+  const [rotating, setRotating] = useState(false)
+  const [revokingId, setRevokingId] = useState<string | null>(null)
+
+  const refreshPairing = useCallback(async (host?: string) => {
+    try {
+      const info = await invoke('mobile.pairing', host || undefined)
+      setPairing(info)
+      setSelectedHost(info.primaryHost)
+    } catch (err) {
+      toast(errorText(err), 'error')
+    }
+  }, [toast])
+
+  useEffect(() => {
+    if (settings.mobileBridgeEnabled) {
+      void refreshPairing(selectedHost)
+    }
+  }, [settings.mobileBridgeEnabled, mobile?.running, mobile?.port, refreshPairing, selectedHost])
+
+  const copyPayload = async (): Promise<void> => {
+    if (!pairing) return
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(pairing.payload, null, 2))
+      toast('Copied mobile pairing payload to clipboard.')
+    } catch (err) {
+      toast(errorText(err), 'error')
+    }
+  }
+
+  const rotateToken = async (): Promise<void> => {
+    if (rotating) return
+    setRotating(true)
+    try {
+      const next = await invoke('mobile.rotateToken')
+      setPairing(next)
+      setSelectedHost(next.primaryHost)
+      toast('Rotated mobile pairing code.')
+    } catch (err) {
+      toast(errorText(err), 'error')
+    } finally {
+      setRotating(false)
+    }
+  }
+
+  const revokeDevice = async (deviceId: string): Promise<void> => {
+    setRevokingId(deviceId)
+    try {
+      await invoke('mobile.revokeDevice', deviceId)
+      toast('Revoked mobile device.')
+    } catch (err) {
+      toast(errorText(err), 'error')
+    } finally {
+      setRevokingId(null)
+    }
+  }
+
+  const qrDataUrl = pairing?.qrSvg
+    ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(pairing.qrSvg)}`
+    : ''
+
+  return (
+    <div className="set-section">
+      <div className="set-heading">Mobile Companion Bridge (Android &amp; iOS)</div>
+      <p className="set-copy">
+        Opt-in peer-to-peer ECDSA P-256 TLS + WebSocket bridge for DRE Mobile over LAN, Tailscale, or VPN. Zero cloud relay; devices verify this machine&apos;s SHA-256 certificate fingerprint on every connection.
+      </p>
+
+      <Row
+        label="Bridge status"
+        hint={
+          mobile?.error
+            ? mobile.error
+            : mobile?.running
+              ? `Listening on port ${mobile.port} · TLS ${mobile.shortFingerprint ?? '—'} · ${mobile.connectedCount} connected`
+              : 'Disabled (enable below to pair Android or iOS devices).'
+        }
+      >
+        <span className={mobile?.running ? (mobile.connectedCount > 0 ? 'badge badge--accent' : 'badge') : 'badge'}>
+          {mobile?.running ? (mobile.connectedCount > 0 ? `${mobile.connectedCount} Connected` : 'Listening') : 'Off'}
+        </span>
+      </Row>
+
+      <Row
+        label="Enable Mobile Companion Bridge"
+        hint="Listens on LAN / Tailscale interfaces over HTTPS/WSS with pinned self-signed TLS and first-message authentication."
+      >
+        <Switch
+          label="Enable Mobile Companion Bridge"
+          checked={settings.mobileBridgeEnabled}
+          onChange={(mobileBridgeEnabled) => update({ mobileBridgeEnabled })}
+        />
+      </Row>
+
+      <Row
+        label="Bridge port"
+        hint="TCP port for HTTPS/WSS mobile connections (default 47822)."
+      >
+        <TextSetting
+          label="Mobile bridge port"
+          mono
+          value={String(settings.mobileBridgePort)}
+          placeholder="47822"
+          validate={(val) => {
+            const n = Number(val.trim())
+            if (!Number.isInteger(n) || (n !== 0 && (n < 1024 || n > 65535))) {
+              return 'Enter 0 or a port between 1024 and 65535.'
+            }
+            return null
+          }}
+          onCommit={(val) => update({ mobileBridgePort: Number(val.trim()) })}
+        />
+      </Row>
+
+      {settings.mobileBridgeEnabled ? (
+        <>
+          {pairing && pairing.endpoints.length > 0 ? (
+            <Row
+              label="Preferred pairing interface"
+              hint="Alternate LAN / Tailscale addresses are embedded in the QR payload and certificate SAN for automatic failover."
+            >
+              <select
+                className="select"
+                aria-label="Preferred pairing interface"
+                value={selectedHost}
+                onChange={(e) => {
+                  setSelectedHost(e.target.value)
+                  void refreshPairing(e.target.value)
+                }}
+              >
+                {pairing.endpoints.map((ep) => (
+                  <option key={ep.host} value={ep.host}>
+                    {ep.label}
+                  </option>
+                ))}
+              </select>
+            </Row>
+          ) : null}
+
+          <Row
+            label="Scan QR Code in DRE Mobile"
+            hint="Open DRE Mobile → Hub → Pair Device and scan this code. Keep pairing payloads private."
+            stacked
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt="DRE Code mobile pairing QR code"
+                  width={180}
+                  height={180}
+                  style={{ borderRadius: 10, background: '#fff', padding: 6 }}
+                />
+              ) : null}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 200 }}>
+                <div className="mono" style={{ fontSize: 13 }}>
+                  Pair code: <strong>{pairing?.pairCode ?? '------'}</strong>
+                </div>
+                <div className="mono muted" style={{ fontSize: 12 }}>
+                  TLS pin: {pairing?.shortFingerprint ?? '--------'}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  <Button size="sm" variant="primary" disabled={!pairing} onClick={() => void copyPayload()}>
+                    <Copy size={13} />
+                    Copy Payload
+                  </Button>
+                  <Button size="sm" disabled={rotating} onClick={() => void rotateToken()}>
+                    <RefreshCw size={13} />
+                    Rotate Code
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </Row>
+
+          <Row
+            label="Paired mobile devices"
+            hint="Revoking a device immediately disconnects it and invalidates its session token hash."
+            stacked
+          >
+            {mobile && mobile.devices.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
+                {mobile.devices.map((dev) => (
+                  <div
+                    key={dev.id}
+                    className="key-row"
+                    style={{ justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border-subtle)' }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 500 }}>
+                        {dev.name}{' '}
+                        <span className={dev.connected ? 'badge badge--accent' : 'badge'} style={{ marginLeft: 6 }}>
+                          {dev.connected ? 'Connected' : dev.platform}
+                        </span>
+                      </div>
+                      <div className="muted" style={{ fontSize: 11 }}>
+                        Paired {new Date(dev.pairedAt).toLocaleString()}
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={revokingId === dev.id}
+                      onClick={() => void revokeDevice(dev.id)}
+                    >
+                      <Trash size={12} />
+                      Revoke
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="muted" style={{ fontSize: 12 }}>No mobile devices paired yet.</div>
+            )}
+          </Row>
+        </>
+      ) : null}
+    </div>
+  )
+}
+
 // ---------------------------------------------------------------- About Tab
 
 function AboutTab() {
@@ -1603,6 +1832,7 @@ export function SettingsDialog() {
           {tab === 'account' ? <ProvidersTab settings={settings} update={update} /> : null}
           {tab === 'mcp' ? <McpTab settings={settings} update={update} /> : null}
           {tab === 'browser' ? <BrowserTab settings={settings} update={update} /> : null}
+          {tab === 'mobile' ? <MobileTab settings={settings} update={update} /> : null}
           {tab === 'about' ? <AboutTab /> : null}
         </div>
       </div>

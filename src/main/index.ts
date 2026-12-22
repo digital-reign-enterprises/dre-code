@@ -18,6 +18,7 @@ import { PreviewWindowManager } from './services/preview-windows'
 import { DiagnosticLogger } from './services/logger'
 import { BackgroundProcessService } from './services/processes'
 import { BrowserBridgeService } from './services/browser-bridge'
+import { MobileBridgeService, isPathInsideWorkspace } from './services/mobile-bridge'
 import { TerminalService } from './services/terminals'
 import { VoiceService } from './services/voice'
 import { SettingsStore } from './settings'
@@ -101,7 +102,10 @@ async function main(): Promise<void> {
     data: (event) => send('terminal.data', event),
     exit: (event) => send('terminal.exit', event)
   })
-  const processes = new BackgroundProcessService((list) => send('processes.changed', list))
+  const processes = new BackgroundProcessService((list) => {
+    send('processes.changed', list)
+    mobileBridge?.broadcastProcesses(list)
+  })
 
   const rules = new PermissionRuleEngine(
     () => settings.get().permissionRules,
@@ -130,6 +134,7 @@ async function main(): Promise<void> {
   })
 
   let lastActiveSessionId: string | null = null
+  let mobileBridge: MobileBridgeService | null = null
 
   const sessions = new SessionManager({
     settings,
@@ -137,7 +142,10 @@ async function main(): Promise<void> {
     checkpoints,
     mock,
     backendFactory: mock ? createMockBackend : nativeFactory,
-    emit: (event) => send('session.event', event),
+    emit: (event) => {
+      send('session.event', event)
+      mobileBridge?.broadcastSessionEvent(event)
+    },
     notify: (session, kind, body) => {
       if (!settings.get().notifications || !Notification.isSupported()) return
       if (mainWindow?.isFocused()) return
@@ -170,6 +178,63 @@ async function main(): Promise<void> {
   await mcpWorkspace.sync()
   await browserBridge.sync()
 
+  mobileBridge = new MobileBridgeService(
+    {
+      enabled: () => settings.get().mobileBridgeEnabled,
+      port: () => settings.get().mobileBridgePort,
+      pairToken: () => settings.mobileBridgeToken(),
+      rotatePairToken: () => settings.rotateMobileToken()
+    },
+    paths.userData(),
+    app.getVersion(),
+    {
+      listSessions: () => sessions.list(),
+      openSession: (sessionId) => {
+        const snapshot = sessions.open(sessionId)
+        return {
+          ...snapshot,
+          checkpoints: checkpoints.list(sessionId)
+        }
+      },
+      createSession: (input) => sessions.create(input as unknown as Parameters<SessionManager['create']>[0]),
+      sendToSession: (sessionId, input) => sessions.send(sessionId, input),
+      interruptSession: (sessionId) => sessions.interrupt(sessionId),
+      setPermissionMode: (sessionId, mode) => sessions.setPermissionMode(sessionId, mode),
+      setModel: (sessionId, model) => sessions.setModel(sessionId, model),
+      setEffort: (sessionId, effort) => sessions.setEffort(sessionId, effort),
+      respondPermission: (sessionId, requestId, decision) => sessions.respondPermission(sessionId, requestId, decision),
+      listCheckpoints: (sessionId) => checkpoints.list(sessionId),
+      rewindSession: (sessionId, checkpointId, mode) => sessions.rewind(sessionId, checkpointId, mode),
+      listModels: () => providers.listModels(),
+      listDir: (sessionId, relPath) => files.listDir(sessions.cwdOf(sessionId), relPath),
+      readFile: (sessionId, relPath) => files.readFile(sessions.cwdOf(sessionId), relPath),
+      searchFiles: (sessionId, query, limit) => files.searchFiles(sessions.cwdOf(sessionId), query, limit),
+      gitStatus: (sessionId) => git.status(sessions.cwdOf(sessionId)),
+      gitFileDiff: (sessionId, filePath, scope) => git.fileDiff(sessions.cwdOf(sessionId), filePath, scope),
+      gitStage: (sessionId, targetPaths) => git.stage(sessions.cwdOf(sessionId), targetPaths),
+      gitUnstage: (sessionId, targetPaths) => git.unstage(sessions.cwdOf(sessionId), targetPaths),
+      gitCommit: (sessionId, message) => git.commit(sessions.cwdOf(sessionId), message),
+      gitSuggestCommitMessage: (sessionId) => git.generateCommitDraft(sessions.cwdOf(sessionId)),
+      gitPush: (sessionId) => git.push(sessions.cwdOf(sessionId)),
+      gitPull: (sessionId) => git.pull(sessions.cwdOf(sessionId)),
+      gitBranches: (sessionId) => git.listBranches(sessions.cwdOf(sessionId)),
+      gitSwitchBranch: (sessionId, branch, create) => git.switchBranch(sessions.cwdOf(sessionId), branch, create),
+      listProcesses: (sessionId) => processes.list(sessionId),
+      stopProcess: (processId) => processes.stop(processId),
+      transcribeVoice: (pcm16Base64) => voice.transcribePcm16k(pcm16Base64),
+      synthesizeVoice: (text, voiceId) => voice.synthesizeSpeech(text, voiceId),
+      isWorkspaceAllowed: (cwd) => {
+        const knownRoots = [
+          ...settings.get().recentProjects,
+          ...sessions.list().filter((s) => !s.archived).map((s) => s.cwd)
+        ]
+        return knownRoots.some((root) => root && isPathInsideWorkspace(cwd, root))
+      }
+    }
+  )
+  mobileBridge.on('change', (status) => send('mobile.changed', status))
+  await mobileBridge.sync()
+
   const preview = new PreviewServer(
     files,
     (sessionId, relPath) => sessions.resolveTargetFolder(sessionId, relPath),
@@ -193,6 +258,7 @@ async function main(): Promise<void> {
     tray?.refreshMenu()
     void mcpWorkspace.sync()
     void browserBridge.sync()
+    void mobileBridge?.sync()
     if (!mock) void mcpClients.sync(next.mcpServers)
   })
   settings.on('auth', (state) => send('auth.changed', state))
@@ -297,6 +363,7 @@ async function main(): Promise<void> {
     processes,
     voice,
     browserBridge,
+    mobileBridge,
     logger,
     mock,
     onActiveSessionObserved: (sessionId) => {
@@ -367,6 +434,7 @@ async function main(): Promise<void> {
       sessions.dispose(),
       mcpWorkspace.stop(),
       browserBridge.stop(),
+      mobileBridge?.stop() ?? Promise.resolve(),
       mcpClients.dispose(),
       logger.flush()
     ]).finally(() => {

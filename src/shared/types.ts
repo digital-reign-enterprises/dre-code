@@ -768,6 +768,10 @@ export interface Settings {
   browserBridgePort: number
   /** Granular security and domain-scope policy for the Chrome browser extension. */
   browserPolicy: BrowserControlPolicy
+  /** Enable DRE Code's opt-in LAN / Tailscale TLS+WSS bridge for DRE Mobile (Android & iOS). */
+  mobileBridgeEnabled: boolean
+  /** Preferred port for the Mobile Companion Bridge (default 47822; 0 = dynamic). */
+  mobileBridgePort: number
 }
 
 export interface PromptTemplate {
@@ -865,7 +869,9 @@ export const DEFAULT_SETTINGS: Settings = {
     localhostOnly: false,
     allowedDomains: [],
     blockedDomains: []
-  }
+  },
+  mobileBridgeEnabled: false,
+  mobileBridgePort: 47822
 }
 
 export type AuthSource = 'saved_key' | 'env_key' | 'local_provider' | 'none'
@@ -1216,4 +1222,60 @@ export interface DiagnosticsSummary {
   recentErrorCount: number
   reportText: string
   githubIssueUrl: string
+}
+
+// ---------------------------------------------------------------- Mobile companion bridge
+
+export interface MobileNetworkEndpoint {
+  label: string
+  host: string
+  kind: 'lan' | 'tailscale' | 'vpn' | 'other'
+  httpUrl: string
+  wsUrl: string
+}
+
+export interface MobilePairedDevice {
+  id: string
+  name: string
+  platform: 'android' | 'ios' | 'web'
+  pairedAt: string
+  lastSeenAt: string
+  connected: boolean
+}
+
+export interface MobilePairingPayload {
+  v: 1
+  service: 'dre-code'
+  appVersion: string
+  httpUrl: string
+  wsUrl: string
+  alternateUrls?: { label: string; httpUrl: string; wsUrl?: string }[]
+  pairToken: string
+  pairCode: string
+  certSha256: string
+  shortFingerprint: string
+  hubName: string
+  expiresAt: string
+}
+
+export interface MobileBridgeStatus {
+  enabled: boolean
+  running: boolean
+  port: number | null
+  shortFingerprint: string | null
+  connectedCount: number
+  endpoints: MobileNetworkEndpoint[]
+  devices: MobilePairedDevice[]
+  error: string | null
+}
+
+export interface MobilePairingInfo {
+  running: boolean
+  port: number | null
+  shortFingerprint: string
+  pairCode: string
+  primaryHost: string
+  endpoints: MobileNetworkEndpoint[]
+  payload: MobilePairingPayload
+  qrSvg: string
 }

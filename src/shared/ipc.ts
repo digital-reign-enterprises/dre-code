@@ -28,6 +28,8 @@ import type {
   LogEntry,
   McpConfigSnippet,
   McpHubState,
+  MobileBridgeStatus,
+  MobilePairingInfo,
   ModelInfo,
   PermissionDecision,
   PermissionMode,
@@ -175,6 +177,12 @@ export interface DreInvoke {
   'diagnostics.summary': () => DiagnosticsSummary
   'diagnostics.exportReport': () => DiagnosticExportResult
   'diagnostics.openLogsFolder': () => void
+
+  // Mobile companion bridge (Android & iOS)
+  'mobile.state': () => MobileBridgeStatus
+  'mobile.pairing': (preferredHost?: string) => MobilePairingInfo
+  'mobile.rotateToken': () => MobilePairingInfo
+  'mobile.revokeDevice': (deviceId: string) => MobileBridgeStatus
 }
 
 export interface DreEvents {
@@ -194,6 +202,8 @@ export interface DreEvents {
   'browser.changed': BrowserBridgeStatus
   /** Context pushed from the Chrome extension (page, element, screenshot, console errors). */
   'browser.action': BrowserExtensionAction
+  /** Live Mobile companion bridge state and connected device changes. */
+  'mobile.changed': MobileBridgeStatus
 }
 
 /** Commands the main process can push to the renderer (menus, shortcuts). */
@@ -285,7 +295,11 @@ export const INVOKE_CHANNELS: readonly InvokeChannel[] = [
   'diagnostics.logRendererError',
   'diagnostics.summary',
   'diagnostics.exportReport',
-  'diagnostics.openLogsFolder'
+  'diagnostics.openLogsFolder',
+  'mobile.state',
+  'mobile.pairing',
+  'mobile.rotateToken',
+  'mobile.revokeDevice'
 ]
 
 export const EVENT_CHANNELS: readonly EventChannel[] = [
@@ -300,7 +314,8 @@ export const EVENT_CHANNELS: readonly EventChannel[] = [
   'app.openSession',
   'preview.action',
   'browser.changed',
-  'browser.action'
+  'browser.action',
+  'mobile.changed'
 ]
 
 /** Prefix that keeps DRE Code channels apart from anything else on ipcMain. */
