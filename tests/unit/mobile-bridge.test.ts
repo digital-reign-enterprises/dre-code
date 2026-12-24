@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import https from 'node:https'
 import { tmpdir } from 'node:os'
@@ -157,9 +157,55 @@ describe('mobile-tls', () => {
     const second = await loadOrCreateMobileTls(dir, { ips: ['192.0.2.10'] })
     expect(second.certSha256).toBe(first.certSha256)
   })
+
+  it('returns the exact same cert when concurrent first-time calls race', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dre-mob-tls-race-'))
+    cleanupDirs.push(dir)
+
+    const [a, b] = await Promise.all([
+      loadOrCreateMobileTls(dir, { ips: ['192.0.2.20'] }),
+      loadOrCreateMobileTls(dir, { ips: ['192.0.2.20'] })
+    ])
+    expect(a.certSha256).toBe(b.certSha256)
+    expect(a.certPem).toBe(b.certPem)
+  })
 })
 
 describe('MobileBridgeService', () => {
+  it('serves the exact TLS certificate SHA-256 advertised by pairingInfo on concurrent first enable', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dre-mob-bridge-race-'))
+    cleanupDirs.push(dir)
+
+    const bridge = new MobileBridgeService(
+      {
+        enabled: () => true,
+        port: () => 0,
+        pairToken: () => 'c'.repeat(48),
+        rotatePairToken: async () => 'd'.repeat(48)
+      },
+      dir,
+      '0.2.6',
+      createStubHandlers(),
+      'Race Test'
+    )
+    cleanupBridges.push(bridge)
+
+    const [, info] = await Promise.all([bridge.sync(), bridge.pairingInfo('127.0.0.1')])
+    const port = bridge.status().port!
+    expect(port).toBeGreaterThan(0)
+
+    const presentedSha256 = await new Promise<string>((resolve, reject) => {
+      const sock = tls.connect({ host: '127.0.0.1', port, rejectUnauthorized: false }, () => {
+        const peer = sock.getPeerCertificate()
+        sock.end()
+        resolve(createHash('sha256').update(peer.raw).digest('hex'))
+      })
+      sock.on('error', reject)
+    })
+
+    expect(presentedSha256).toBe(info.payload.certSha256)
+    expect(presentedSha256.slice(0, 8).toUpperCase()).toBe(info.shortFingerprint)
+  })
   it('checks workspace containment safely', () => {
     const root = join(tmpdir(), 'workspace-root')
     expect(isPathInsideWorkspace(join(root, 'sub', 'a.ts'), root)).toBe(true)

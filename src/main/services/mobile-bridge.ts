@@ -224,6 +224,8 @@ export class MobileBridgeService extends EventEmitter<{
   private server: HttpsServer | null = null
   private port: number | null = null
   private tls: MobileTlsMaterial | null = null
+  private tlsPromise: Promise<MobileTlsMaterial> | null = null
+  private lifecycleChain: Promise<void> = Promise.resolve()
   private lastError: string | null = null
   private devices: StoredMobileDevice[] = []
   private devicesLoaded = false
@@ -302,7 +304,31 @@ export class MobileBridgeService extends EventEmitter<{
     }
   }
 
-  async sync(): Promise<void> {
+  private async ensureTls(): Promise<MobileTlsMaterial> {
+    if (this.tls) return this.tls
+    if (!this.tlsPromise) {
+      this.tlsPromise = loadOrCreateMobileTls(this.tlsDirPath(), { commonName: 'DRE Code Mobile Bridge' })
+        .then((mat) => {
+          this.tls = mat
+          return mat
+        })
+        .finally(() => {
+          this.tlsPromise = null
+        })
+    }
+    return this.tlsPromise
+  }
+
+  sync(): Promise<void> {
+    const next = this.lifecycleChain.then(
+      () => this.syncInternal(),
+      () => this.syncInternal()
+    )
+    this.lifecycleChain = next
+    return next
+  }
+
+  private async syncInternal(): Promise<void> {
     await this.loadDevices()
     if (!this.config.enabled()) {
       await this.stop()
@@ -320,11 +346,11 @@ export class MobileBridgeService extends EventEmitter<{
     this.lastError = null
     try {
       await this.loadDevices()
-      this.tls = await loadOrCreateMobileTls(this.tlsDirPath(), { commonName: 'DRE Code Mobile Bridge' })
+      const tls = await this.ensureTls()
       const server = createServer(
         {
-          key: this.tls.keyPem,
-          cert: this.tls.certPem,
+          key: tls.keyPem,
+          cert: tls.certPem,
           minVersion: 'TLSv1.2'
         },
         (req, res) => {
@@ -373,15 +399,14 @@ export class MobileBridgeService extends EventEmitter<{
     if (srv) {
       await new Promise<void>((done) => srv.close(() => done()))
     }
+    this.tls = null
     this.emit('change', this.status())
   }
 
   async pairingInfo(preferredHost?: string): Promise<MobilePairingInfo> {
     await this.loadDevices()
     const port = this.port ?? (this.config.port() || 47822)
-    if (!this.tls) {
-      this.tls = await loadOrCreateMobileTls(this.tlsDirPath(), { commonName: 'DRE Code Mobile Bridge' })
-    }
+    const tls = await this.ensureTls()
     const endpoints = buildMobileEndpoints(port)
     const primary =
       (preferredHost ? endpoints.find((e) => e.host === preferredHost) : undefined) ??
@@ -401,8 +426,8 @@ export class MobileBridgeService extends EventEmitter<{
       alternateUrls: alternates.length > 0 ? alternates : undefined,
       pairToken,
       pairCode,
-      certSha256: this.tls.certSha256,
-      shortFingerprint: this.tls.shortFingerprint,
+      certSha256: tls.certSha256,
+      shortFingerprint: tls.shortFingerprint,
       hubName: this.hubName,
       expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
     }
@@ -410,7 +435,7 @@ export class MobileBridgeService extends EventEmitter<{
     return {
       running: this.server !== null,
       port: this.port,
-      shortFingerprint: this.tls.shortFingerprint,
+      shortFingerprint: tls.shortFingerprint,
       pairCode,
       primaryHost: primary.host,
       endpoints,

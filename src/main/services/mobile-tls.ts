@@ -5,7 +5,7 @@
 import { generateKeyPairSync, randomBytes, sign, X509Certificate } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { networkInterfaces } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import QRCode from 'qrcode'
 import type { MobileNetworkEndpoint, MobilePairingPayload } from '@shared/types'
 
@@ -269,7 +269,29 @@ export function generateMobileTlsCert(options?: {
   }
 }
 
-export async function loadOrCreateMobileTls(tlsDir: string, options?: { commonName?: string; ips?: string[] }): Promise<MobileTlsMaterial> {
+const inflightTlsLoads = new Map<string, Promise<MobileTlsMaterial>>()
+
+export function loadOrCreateMobileTls(
+  tlsDir: string,
+  options?: { commonName?: string; ips?: string[] }
+): Promise<MobileTlsMaterial> {
+  const key = resolve(tlsDir)
+  const existing = inflightTlsLoads.get(key)
+  if (existing) return existing
+
+  const promise = loadOrCreateMobileTlsInternal(tlsDir, options).finally(() => {
+    if (inflightTlsLoads.get(key) === promise) {
+      inflightTlsLoads.delete(key)
+    }
+  })
+  inflightTlsLoads.set(key, promise)
+  return promise
+}
+
+async function loadOrCreateMobileTlsInternal(
+  tlsDir: string,
+  options?: { commonName?: string; ips?: string[] }
+): Promise<MobileTlsMaterial> {
   const currentIps = [...new Set(options?.ips ?? detectNetworkIpv4Addresses().map((d) => d.address))].sort()
   await mkdir(tlsDir, { recursive: true, mode: 0o700 })
 
@@ -293,13 +315,15 @@ export async function loadOrCreateMobileTls(tlsDir: string, options?: { commonNa
     if (ipsMatch && hasValidityLeft) {
       const parsed = new X509Certificate(certPem)
       const certSha256 = parsed.fingerprint256.replace(/:/g, '').toLowerCase()
-      return {
-        certPem,
-        keyPem,
-        certSha256,
-        shortFingerprint: certSha256.slice(0, 8).toUpperCase(),
-        ips: currentIps,
-        expiresAt: meta.expiresAt
+      if (meta.certSha256 === certSha256) {
+        return {
+          certPem,
+          keyPem,
+          certSha256,
+          shortFingerprint: certSha256.slice(0, 8).toUpperCase(),
+          ips: currentIps,
+          expiresAt: meta.expiresAt
+        }
       }
     }
   } catch {
