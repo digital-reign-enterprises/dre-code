@@ -23,7 +23,7 @@ afterEach(async () => {
 function createStubHandlers(): MobileBridgeHandlers {
   return {
     listSessions: vi.fn(() => [{ id: 's1', title: 'Demo Session' }]),
-    openSession: vi.fn((id: string) => ({ session: { id }, log: [], pendingPermissions: [], checkpoints: [] })),
+    openSession: vi.fn(async (id: string) => ({ session: { id }, log: [], pendingPermissions: [], checkpoints: [] })),
     createSession: vi.fn((input) => ({ id: 's2', ...input })),
     sendToSession: vi.fn(),
     interruptSession: vi.fn(),
@@ -296,6 +296,16 @@ describe('MobileBridgeService', () => {
     expect(listRes.ok).toBe(true)
     expect(listRes.id).toBe('r1')
     expect(Array.isArray(listRes.result)).toBe(true)
+
+    const openPromise = receiveMsg()
+    conn.socket.write(encodeClientTextFrame(JSON.stringify({ type: 'rpc', id: 'r_open', method: 'sessions.open', params: { sessionId: 's1' } })))
+    const openRes = await openPromise
+    expect(openRes.ok).toBe(true)
+    expect(openRes.id).toBe('r_open')
+    const snap = openRes.result as Record<string, unknown>
+    expect(Array.isArray(snap.log)).toBe(true)
+    expect(Array.isArray(snap.pendingPermissions)).toBe(true)
+    expect(Array.isArray(snap.checkpoints)).toBe(true)
 
     const permPromise = receiveMsg()
     conn.socket.write(

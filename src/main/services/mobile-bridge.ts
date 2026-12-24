@@ -58,7 +58,7 @@ interface ActiveMobileClient {
 
 export interface MobileBridgeHandlers {
   listSessions: () => unknown
-  openSession: (sessionId: string) => unknown
+  openSession: (sessionId: string) => Promise<unknown> | unknown
   createSession: (input: Record<string, unknown>) => Promise<unknown> | unknown
   sendToSession: (sessionId: string, input: UserInput) => Promise<unknown> | unknown
   interruptSession: (sessionId: string) => Promise<unknown> | unknown
@@ -66,7 +66,7 @@ export interface MobileBridgeHandlers {
   setModel: (sessionId: string, model: string | null) => Promise<unknown> | unknown
   setEffort: (sessionId: string, effort: EffortLevel | null) => Promise<unknown> | unknown
   respondPermission: (sessionId: string, requestId: string, decision: PermissionDecision) => Promise<unknown> | unknown
-  listCheckpoints: (sessionId: string) => unknown
+  listCheckpoints: (sessionId: string) => Promise<unknown> | unknown
   rewindSession: (sessionId: string, checkpointId: string, mode: RewindMode) => Promise<unknown> | unknown
   listModels: () => Promise<unknown> | unknown
   listDir: (sessionId: string, relPath: string) => Promise<unknown> | unknown

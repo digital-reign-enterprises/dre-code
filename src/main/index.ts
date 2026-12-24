@@ -189,11 +189,14 @@ async function main(): Promise<void> {
     app.getVersion(),
     {
       listSessions: () => sessions.list(),
-      openSession: (sessionId) => {
-        const snapshot = sessions.open(sessionId)
+      openSession: async (sessionId) => {
+        const [snapshot, list] = await Promise.all([
+          sessions.open(sessionId),
+          checkpoints.list(sessionId)
+        ])
         return {
           ...snapshot,
-          checkpoints: checkpoints.list(sessionId)
+          checkpoints: Array.isArray(list) ? list : []
         }
       },
       createSession: (input) => sessions.create(input as unknown as Parameters<SessionManager['create']>[0]),
